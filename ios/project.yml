@@ -1,0 +1,38 @@
+name: InspectionStation
+options:
+  bundleIdPrefix: com.generativegeniuses
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  InspectionStation:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Assets.xcassets
+      - path: www
+        type: folder
+        buildPhase: resources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Inspect
+        CFBundleShortVersionString: "0.2.0"
+        CFBundleVersion: "2"
+        NSCameraUsageDescription: "The camera is used to inspect parts. Photos stay on this device and are never uploaded."
+        NSPhotoLibraryUsageDescription: "Choose photos of parts to teach or inspect. They stay on this device."
+        UILaunchScreen:
+          UIColorName: ""
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.generativegeniuses.inspect
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""          # set your team in Xcode > Signing & Capabilities
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO

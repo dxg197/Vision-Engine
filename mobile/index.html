@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16130f">
+<meta name="description" content="Teach it your good parts. It flags the bad ones. Runs entirely on this device.">
+<title>Inspection Station</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="bar">
+  <button class="chip product" id="productChip" aria-label="Choose product"><span id="productName">No product</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+  <span class="status" id="status" role="status">Loading model…</span>
+</header>
+
+<main>
+  <!-- Inspect + teach share one camera stage -->
+  <section class="view" id="view-inspect">
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+      <div class="guide" aria-hidden="true"></div>
+      <div class="verdict" id="verdict" aria-live="assertive"></div>
+      <div class="notice" id="notice" hidden></div>
+      <div class="teachbadge" id="teachBadge" hidden></div>
+    </div>
+
+    <div class="panel" id="inspectPanel">
+      <div class="result" id="result" hidden>
+        <div class="meter" aria-hidden="true"><i id="meterFill"></i><b></b></div>
+        <div class="meta" id="resultMeta"></div>
+        <div class="row">
+          <button class="btn" id="btnOk">Actually OK</button>
+          <button class="btn danger" id="btnDefect">Defect</button>
+          <button class="btn primary" id="btnNext">Next</button>
+        </div>
+      </div>
+      <div class="row main" id="inspectControls">
+        <label class="toggle"><input type="checkbox" id="autoToggle"><span>Auto</span></label>
+        <button class="shutter" id="btnInspect" aria-label="Inspect"><span>Inspect</span></button>
+        <label class="btn ghost upload">Photo<input type="file" id="fileInspect" accept="image/*" hidden></label>
+      </div>
+      <div class="empty" id="emptyState" hidden>
+        <h2>Teach your first product</h2>
+        <p>Show the camera about 20 good parts. The station learns what normal looks like, then flags anything different.</p>
+        <button class="btn primary" data-action="new-product">Teach a product</button>
+      </div>
+    </div>
+
+    <div class="panel" id="teachPanel" hidden>
+      <label class="field"><span>Product name</span><input id="teachName" placeholder="e.g. BRK-4471" autocomplete="off" maxlength="40"></label>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="row main">
+        <button class="btn ghost" id="btnTeachCancel">Cancel</button>
+        <button class="shutter teach" id="btnCapture" aria-label="Capture good part"><span>Good part</span></button>
+        <button class="btn primary" id="btnTeachDone" disabled>Done</button>
+      </div>
+      <p class="hint" id="teachHint">Frame one good part inside the square, then tap <b>Good part</b>. Vary position and lighting a little, the way the line does.</p>
+      <label class="btn ghost upload wide">Add photos instead<input type="file" id="fileTeach" accept="image/*" multiple hidden></label>
+    </div>
+  </section>
+
+  <section class="view" id="view-products" hidden>
+    <div class="head"><h1>Products</h1><button class="btn primary" data-action="new-product">New product</button></div>
+    <ul class="list" id="productList"></ul>
+  </section>
+
+  <section class="view" id="view-activity" hidden>
+    <div class="head"><h1>Today</h1><div class="row"><button class="btn ghost" id="btnCsv">CSV</button><button class="btn ghost" id="btnResults">Results</button></div></div>
+    <div class="stats" id="stats"></div>
+    <ul class="list compact" id="activityList"></ul>
+  </section>
+
+  <section class="view" id="view-settings" hidden>
+    <div class="head"><h1>Settings</h1></div>
+    <div class="card">
+      <label class="field"><span>False alarms allowed</span>
+        <select id="setFar"><option value="0.01">1 in 100 parts</option><option value="0.02">1 in 50</option><option value="0.05" selected>1 in 20</option><option value="0.1">1 in 10</option></select>
+      </label>
+      <p class="hint">Confirmed defects make the station stricter, but never past this false-alarm limit.</p>
+    </div>
+    <div class="card">
+      <label class="field"><span>Model</span>
+        <select id="setModel"><option value="int8">Compact (2.9 MB, faster)</option><option value="fp32">Exact desktop match (11 MB)</option></select>
+      </label>
+      <p class="hint">Products taught with one model can't be used with the other. Use “Exact desktop match” to share products with the desktop station.</p>
+    </div>
+    <div class="card">
+      <label class="toggle big"><input type="checkbox" id="setGlasses"><span>Glasses mode</span></label>
+      <p class="hint">A black heads-up layout with one large word. Voice: “inspect”, “good”, “defect”, “next product”. Keys: Enter = inspect, O = good, D = defect, ← → = product.</p>
+    </div>
+    <div class="card">
+      <div class="row"><button class="btn" id="btnExport">Export products</button><label class="btn">Import products<input type="file" id="fileImport" accept=".json,application/json" hidden></label></div>
+      <p class="hint">Bundles carry a checksum for every product and are refused if they were made with a different model.</p>
+    </div>
+    <div class="card">
+      <p class="meta" id="about"></p>
+      <button class="btn danger ghost" id="btnReset">Erase everything on this device</button>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Sections">
+  <button data-view="inspect" class="on"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="3.5"/></svg><span>Inspect</span></button>
+  <button data-view="products"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span>Products</span></button>
+  <button data-view="activity"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/></svg><span>Today</span></button>
+  <button data-view="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>Settings</span></button>
+</nav>
+
+<dialog id="picker"><form method="dialog"><h2>Product</h2><ul class="list" id="pickerList"></ul><div class="row"><button class="btn" value="cancel">Close</button><button class="btn primary" value="new" data-action="new-product">New product</button></div></form></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

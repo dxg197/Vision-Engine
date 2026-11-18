@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inspection Station</title>
+<style>
+:root{--bg:#f6f6f3;--card:#fff;--ink:#1d1d1b;--ink2:#5d5d58;--line:#e2e1dc;--acc:#2f5fd0;--good:#1f7a3f;--goodbg:#e3f3e8;--bad:#b42318;--badbg:#fbe7e5;--warn:#9a6700}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#20201e;--ink:#ecebe6;--ink2:#a3a29b;--line:#34332f;--acc:#7da2ff;--good:#5fd38a;--goodbg:#173323;--bad:#ff8a7a;--badbg:#3a1a16;--warn:#e3b341}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+header h1{font-size:17px;margin:0 12px 0 0}select,input,button{font:inherit;color:inherit}
+select,input[type=text]{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button:disabled{opacity:.45;cursor:default}
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;padding:16px;max-width:1200px;margin:0 auto}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2);margin:0 0 12px}
+.verdict{display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700;border-radius:10px;height:96px;margin-bottom:12px;background:var(--bg);color:var(--ink2)}
+.verdict.pass{background:var(--goodbg);color:var(--good)}.verdict.suspect{background:var(--badbg);color:var(--bad)}
+.verdict.review{background:#fdf3dc;color:var(--warn)}.verdict.abstain{background:var(--bg);color:var(--ink2);font-size:30px}
+@media (prefers-color-scheme:dark){.verdict.review{background:#3a2f12}}
+.imgs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.imgs figure{margin:0}.imgs img,.imgs video{width:100%;border-radius:8px;background:var(--bg);aspect-ratio:1;object-fit:cover;display:block}
+figcaption{font-size:12px;color:var(--ink2);margin-top:4px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.meter{height:8px;border-radius:4px;background:var(--line);position:relative;margin:10px 0 4px}.meter i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--acc)}
+.meter b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}th{color:var(--ink2);font-weight:500}
+td.n{text-align:right;font-variant-numeric:tabular-nums}.muted{color:var(--ink2);font-size:13px}#msg{min-height:1.4em}
+.log{max-height:220px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;color:var(--ink2)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Inspection Station</h1>
+  <label class="muted">Active SKU <select id="sku"></select></label>
+  <button id="changeover">Changeover</button>
+  <span class="muted" id="backbone"></span>
+</header>
+<main>
+  <section class="card">
+    <h2>Inspect</h2>
+    <div id="verdict" class="verdict">—</div>
+    <div class="meter" title="score relative to the pass/fail threshold"><i id="bar" style="width:0"></i><b style="left:66.6%"></b></div>
+    <div class="muted" id="score">Score is shown relative to the threshold (1.0). Above 1.0 fails.</div>
+    <div class="imgs" style="margin-top:12px">
+      <figure><video id="cam" autoplay playsinline muted hidden></video><img id="shot" alt=""><figcaption>Part</figcaption></figure>
+      <figure><img id="overlay" alt=""><figcaption>Where it looks wrong (red)</figcaption></figure>
+    </div>
+    <div class="row">
+      <input type="file" id="file" accept="image/*">
+      <button id="camBtn">Use camera</button><button id="snap" class="primary" hidden>Capture &amp; inspect</button>
+    </div>
+    <div class="row">
+      <button id="ok" disabled>It's actually OK</button>
+      <button id="defect" disabled>Confirm defect</button>
+      <span id="msg" class="muted"></span>
+    </div>
+  </section>
+  <aside style="display:grid;gap:16px;align-content:start">
+    <section class="card">
+      <h2>New SKU</h2>
+      <div class="muted">Select about 20 photos of good parts, taken the way the station will see them.</div>
+      <div class="row"><input type="text" id="newSku" placeholder="SKU name, e.g. BRK-4471"></div>
+      <div class="row"><input type="file" id="goods" accept="image/*" multiple></div>
+      <div class="row"><button id="enroll" class="primary">Enroll</button></div>
+    </section>
+    <section class="card">
+      <h2>SKUs on this station</h2>
+      <table><thead><tr><th>SKU</th><th class="n">Parts</th><th class="n">Size</th><th class="n">Fixes</th><th class="n">v</th></tr></thead><tbody id="skus"></tbody></table>
+    </section>
+    <section class="card"><h2>Recent activity</h2><div class="log" id="log"></div></section>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let last = null, lastId = null;   // last inspected image blob and its result_id, for feedback
+const WORD = { pass: "PASS", review: "CHECK", suspect: "FAIL", abstain: "RETAKE" };
+const WHY = { low_contrast_image: "the image is too dark or blank", image_unlike_enrolled_product: "this doesn't look like the enrolled product", near_threshold: "borderline: please check this part" };
+const say = t => $("msg").textContent = t;
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts); const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText); return j;
+}
+function form(files) { const f = new FormData(); for (const x of files) f.append("images", x, x.name || "capture.png"); return f; }
+async function refresh() {
+  const s = await api("/api/skus");
+  $("backbone").textContent = `backbone ${s.backbone.backbone} · ${s.fingerprint}`;
+  $("sku").innerHTML = s.skus.map(k => `<option ${k.sku === s.active ? "selected" : ""}>${k.sku}</option>`).join("");
+  $("skus").innerHTML = s.skus.map(k => `<tr><td>${k.sku}${k.sku === s.active ? " ●" : ""}</td><td class="n">${k.n_enrolled}</td><td class="n">${k.kb} KB</td><td class="n">${k.n_marked_ok + k.n_marked_defect}</td><td class="n">${k.version}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">None yet — enroll one.</td></tr>`;
+  const log = await api("/api/audit?n=30");
+  $("log").innerHTML = log.reverse().map(e => `${new Date(e.t * 1000).toLocaleTimeString()} ${e.event} ${e.sku || ""} ${e.outcome ? WORD[e.outcome] : (e.passed === undefined ? "" : (e.passed ? "PASS" : "FAIL"))} ${e.ratio ?? ""}`).join("<br>");
+}
+async function inspect(blob) {
+  last = blob; $("shot").src = URL.createObjectURL(blob);
+  try {
+    const [v] = await api("/api/inspect", { method: "POST", body: form([blob]) });
+    lastId = v.result_id;
+    const retake = v.outcome === "abstain";              // never teach the model from an image it couldn't judge
+    $("ok").disabled = $("defect").disabled = retake;
+    $("verdict").className = "verdict " + v.outcome;
+    $("verdict").textContent = WORD[v.outcome] || v.outcome;
+    $("bar").style.width = Math.min(100, v.ratio / 1.5 * 100) + "%";
+    $("bar").style.background = { pass: "var(--good)", review: "var(--warn)", suspect: "var(--bad)", abstain: "var(--ink2)" }[v.outcome];
+    $("score").textContent = (v.flags || []).map(f => WHY[f] || f).join("; ") || `Score ${v.ratio.toFixed(2)} × threshold · ${v.ms.toFixed(0)} ms`;
+    $("overlay").src = v.overlay; $("ok").disabled = $("defect").disabled = retake; say("");
+    refresh();
+  } catch (e) { say(e.message); }
+}
+$("file").onchange = e => e.target.files[0] && inspect(e.target.files[0]);
+$("changeover").onclick = async () => { try { await api("/api/changeover?sku=" + encodeURIComponent($("sku").value), { method: "POST" }); say("Now inspecting " + $("sku").value); refresh(); } catch (e) { say(e.message); } };
+$("enroll").onclick = async () => {
+  const sku = $("newSku").value.trim(), files = $("goods").files;
+  if (!sku || !files.length) return say("Give a SKU name and select good-part photos.");
+  $("enroll").disabled = true; say(`Enrolling ${files.length} parts…`);
+  try { const m = await api("/api/enroll?sku=" + encodeURIComponent(sku), { method: "POST", body: form(files) }); say(`${m.sku} ready: ${m.kb} KB`); refresh(); }
+  catch (e) { say(e.message); } finally { $("enroll").disabled = false; }
+};
+$("ok").onclick = async () => { try { const r = await api("/api/ok?result_id=" + encodeURIComponent(lastId || ""), { method: "POST", body: form([last]) }); say(`Learned: ${r.added_patches} new patches. Similar parts will pass.`); $("ok").disabled = true; refresh(); } catch (e) { say(e.message); } };
+$("defect").onclick = async () => { try { const r = await api("/api/defect?result_id=" + encodeURIComponent(lastId || ""), { method: "POST", body: form([last]) }); say(r.missed ? "Missed defect recorded: threshold lowered." : "Defect confirmed and logged."); $("defect").disabled = true; refresh(); } catch (e) { say(e.message); } };
+$("camBtn").onclick = async () => {
+  try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); $("cam").srcObject = s; $("cam").hidden = false; $("shot").hidden = true; $("snap").hidden = false; }
+  catch (e) { say("Camera unavailable: " + e.message); }
+};
+$("snap").onclick = () => {
+  const v = $("cam"), c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0); c.toBlob(b => inspect(b), "image/png");   // the live view stays as the part image
+};
+refresh().catch(e => say(e.message));
+</script>
+</body>
+</html>

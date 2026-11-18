@@ -1,0 +1,38 @@
+{
+ "format": "ve-mobile-embedder/1",
+ "spec": {
+  "backbone": "resnet18_in",
+  "size": 256,
+  "layers": [
+   "stage2",
+   "stage3"
+  ],
+  "proj_dim": 128,
+  "neighbourhood": 3
+ },
+ "fingerprint": "eb118a6291c99b49",
+ "size": 256,
+ "grid": [
+  32,
+  32
+ ],
+ "dim": 128,
+ "input": "image float32 [1,3,S,S] RGB 0..255",
+ "output": "patches float32 [1,h*w,D]",
+ "files": {
+  "embedder.onnx": {
+   "sha256": "542c223ac310225c6149cf748977a306814f72ec8c6f118a5e43d4520735dca0",
+   "bytes": 11329904
+  },
+  "embedder.int8.onnx": {
+   "sha256": "aa14a0665e7ccd3d0d0b3cd5112bcd599e92c7ee490bb60a194541617ba04c09",
+   "bytes": 2906507
+  }
+ },
+ "parity": {
+  "fp32_max_abs": 2.9206275939941406e-06,
+  "fp32_rel": 1.7236657186003868e-06,
+  "int8_rel": 0.0929451733827591,
+  "int8_cosine_mean": 0.9973341822624207
+ }
+}

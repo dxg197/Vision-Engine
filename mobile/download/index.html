@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get Inspection Station</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--ink:#1d1a16;--ink2:#5f584e;--line:#e3ded5;--acc:#A9691A}
+@media (prefers-color-scheme:dark){:root{--bg:#16130f;--card:#211d18;--ink:#f1ece4;--ink2:#b4ab9e;--line:#35302a;--acc:#E8A33D}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:24px 16px}h1{font-size:1.5rem;margin:.2rem 0 1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.btn{display:block;text-align:center;background:var(--acc);color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:10px;margin:10px 0}
+ol{padding-left:1.2rem;margin:.4rem 0}li{margin:.25rem 0}code{font-size:.75rem;word-break:break-all;color:var(--ink2)}.muted{color:var(--ink2);font-size:.9rem}
+</style></head><body><main>
+<h1>Inspection Station</h1>
+<p class="muted">Teach it your good parts. It flags the bad ones. Runs entirely on the device; photos never leave it.</p>
+<div class="card"><h2>Android</h2>
+<a class="btn" href="InspectionStation.apk" download>Download for Android (25.6 MB)</a>
+<ol><li>Open the downloaded file. If asked, allow your browser to <b>install unknown apps</b>.</li>
+<li>Tap <b>Install</b>, then open <b>Inspect</b> and allow the camera.</li></ol>
+<p class="muted">Test build (version 0.2.0: PASS / CHECK / FAIL / RETAKE, verifiable result records), signed with a test key. Android 10 or later.<br>SHA-256: <code>17c407bee6d559e9fa782747cec69dc33badb06760e5ecd26259e0a55e90f749</code></p></div>
+<div class="card"><h2>iPhone and iPad</h2>
+<p>Apple only allows installing apps through the App Store, TestFlight or Xcode. Until then:</p>
+<ol><li>Open <a href="../">the web app</a> in Safari.</li>
+<li>Tap <b>Share</b> → <b>Add to Home Screen</b>. It works offline after the first load.</li></ol>
+<p class="muted">A native iOS build exists as an Xcode project (ios/ in the repository): open it, choose your Apple ID team under Signing, and run it on your device.</p></div>
+</main></body></html>

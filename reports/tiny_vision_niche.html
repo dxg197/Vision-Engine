@@ -1,0 +1,292 @@
+<title>Tiny Vision Niche Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~70ch) with full-width data blocks; a decision brief, not a dashboard. */
+:root {
+  --bg: #f7f8f9;
+  --surface: #ffffff;
+  --ink: #15191d;
+  --ink-2: #4a525b;
+  --ink-3: #737c86;
+  --rule: #dde1e5;
+  --accent: #1f5f8b;
+  --s1: #2a78d6;   /* CNN baselines */
+  --s2: #eb6834;   /* PE-GADTRN hybrid */
+  --s3: #1baf7a;   /* Pure DTRN */
+  --good: #1d7a3e; --good-bg: #e3f3e8;
+  --warn: #9a6200; --warn-bg: #fbf0d9;
+  --bad: #b3261e;  --bad-bg: #fbe5e3;
+  --wait: #4a525b; --wait-bg: #eceff2;
+  --f-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --f-body: "Public Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-data: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121518; --surface: #1a1e22; --ink: #eef1f3; --ink-2: #b9c0c7; --ink-3: #8b949d; --rule: #2c3238;
+    --accent: #7db4dd; --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+    --good: #6fcf8f; --good-bg: #183424; --warn: #e3b55a; --warn-bg: #362a12; --bad: #f08a83; --bad-bg: #3a1c1a;
+    --wait: #b9c0c7; --wait-bg: #262b30; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121518; --surface: #1a1e22; --ink: #eef1f3; --ink-2: #b9c0c7; --ink-3: #8b949d; --rule: #2c3238;
+  --accent: #7db4dd; --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+  --good: #6fcf8f; --good-bg: #183424; --warn: #e3b55a; --warn-bg: #362a12; --bad: #f08a83; --bad-bg: #3a1c1a;
+  --wait: #b9c0c7; --wait-bg: #262b30; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 400 16px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+.wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+.prose { max-width: 68ch; }
+h1, h2 { font-family: var(--f-display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2rem, 5vw, 2.75rem); line-height: 1.1; }
+h2 { font-size: 1.6rem; line-height: 1.2; }
+h3 { font: 600 1rem/1.4 var(--f-body); margin: 0; }
+p { margin: 0; }
+section { display: flex; flex-direction: column; gap: 16px; }
+.eyebrow { font: 500 0.75rem/1 var(--f-data); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.meta { color: var(--ink-2); font-size: 0.95rem; }
+.lede { font-size: 1.15rem; color: var(--ink-2); }
+ul.points { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; }
+.callout { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+.callout strong { color: var(--ink); }
+.num { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font: 500 0.72rem/1.3 var(--f-data); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+td.r, th.r { text-align: right; }
+tr:last-child td { border-bottom: 0; }
+td .num { white-space: nowrap; }
+.key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 0.75rem/1 var(--f-data); padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
+.chip.good { color: var(--good); background: var(--good-bg); }
+.chip.warn { color: var(--warn); background: var(--warn-bg); }
+.chip.bad { color: var(--bad); background: var(--bad-bg); }
+.chip.wait { color: var(--wait); background: var(--wait-bg); }
+.chart-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 16px 8px; position: relative; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 0.85rem; color: var(--ink-2); padding: 0 4px 8px; }
+.legend span { display: inline-flex; align-items: center; }
+svg text { font-family: var(--f-data); fill: var(--ink-3); font-size: 11px; }
+svg .lbl { fill: var(--ink-2); font-size: 11px; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font: 400 0.8rem/1.4 var(--f-body); padding: 7px 10px; border-radius: 4px; max-width: 240px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.grid2 > * { min-width: 0; }
+.foot { color: var(--ink-3); font-size: 0.85rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:12px">
+    <span class="eyebrow">PE-GADTRN Vision Engine · decision brief</span>
+    <h1>Tiny Vision Niche Review</h1>
+    <p class="meta">Status as of 8 Nov 2026, 18:00 CDT. Gate 1 is decided; one frontier seed and the attention seeds are still finishing. Success is now judged by measured peak RAM at preserved accuracy, not by parameter count. Several runs are still in progress; rows marked <span class="chip wait">running</span> will be filled in.</p>
+    <p class="lede prose">Question: is there a market that will accept about 5 points less accuracy for a model about 90% smaller, and does the evidence support selling into it?</p>
+  </header>
+
+  <section>
+    <h2>Bottom line so far</h2>
+    <div class="callout prose">
+      <ul class="points">
+        <li><strong>No tested configuration saves RAM.</strong> The target is a quarter of an optimised CNN's peak RAM at no more than 0.5 points lower accuracy. Pure-DTRN-S reaches 57.6%, below the 16 KB CNN-w8 (65.4%), and as implemented it needs 828 KB because its rotations are built as full matrices; even a streaming version would need at least the 32 KB of its activations. v43-S needs 80 KB and 138k parameters to reach 85.2%; CNN-w32 reaches 85.9% in 64 KB with 60k parameters. Pure-DTRN-L gets 61.6% (3 seeds). PE-GADTRN-XS gets 79.1% in 48 KB, against 83.5% for CNN-w24 in the same 48 KB.</li>
+        <li><strong>Best result after redesign: a tie, not a win.</strong> A narrower first layer, a wider body and a merged rotation take PE-GADTRN from 85.2% at 80 KB to 87.5% at 30 KB. A CNN given the same narrow first layer and wide body also reaches 87.5% at 30 KB, with fewer parameters and less compute. At the 138k size, the CNN leads by 0.9 points (85.9 vs 85.0).</li>
+        <li><strong>The reason is structural.</strong> Rotations shrink the stored weights, which live in flash. Peak RAM is set by feature-map width × resolution, and the DTRN models use the same widths as the CNNs. On top of that, the training code builds each Kronecker rotation as a full matrix: 280k values for Pure-DTRN-S, 28× its parameter count. A deployable version would have to apply the factors one at a time.</li>
+        <li><strong>Attention does not rescue the pure model.</strong> Rotation attention gives 56.6% (1 seed). Dense attention gives 64.9% (1 seed), but adds 81k parameters, and the 5k-parameter CNN-w8 already reaches 65.2%.</li>
+        <li><strong>The parts that hold regardless of backbone</strong>: closed-form on-device adaptation from a few examples, a 2.7× smaller anomaly memory bank, and a torch-free runtime with exact parity.</li>
+        <li><strong>Recommended niche, with weaker support</strong>: per-SKU visual anomaly screening on low-cost line hardware. Under the RAM criterion, its case rests on cheap adaptation, not on runtime memory, and that separate claim still needs MVTec AD 2.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Accuracy against model size</h2>
+    <p class="prose">CIFAR-10 test accuracy against parameter count (log scale). The dashed ring marks the target the niche implies: 90% fewer parameters than CNN-w64 at no more than 5 points lower accuracy. A model inside or above-left of the ring would meet it.</p>
+    <div class="chart-card" id="chartCard">
+      <div class="legend" aria-hidden="true">
+        <span><i class="key" style="background:var(--s1)"></i>CNN baselines</span>
+        <span><i class="key" style="background:var(--s2)"></i>PE-GADTRN hybrid (v43)</span>
+        <span><i class="key" style="background:var(--s3)"></i>Pure DTRN (rotations only)</span>
+      </div>
+      <svg id="chart" viewBox="0 0 820 380" role="img" aria-label="Scatter of CIFAR-10 accuracy against parameter count" style="width:100%;height:auto;display:block"></svg>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="tbl-wrap">
+      <table id="frontier">
+        <thead><tr><th>Model</th><th class="r">Params</th><th class="r">int8 weights</th><th class="r">Compute</th><th class="r">Peak RAM (int8)</th><th class="r">CIFAR-10</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="foot">Compute is multiply-accumulates per 32×32 image. Peak RAM is the arena-planned peak from Sensor Intelligence's op-trace planner (ggsi/bench/memory.py, sha256 2ee1abfa…): every buffer is freed after its last use, int8, batch 1, with parameters counted as flash and anything derived from them at run time counted as RAM. The CNN numbers match the earlier leaf-pair estimate exactly. The pure-DTRN numbers are dominated by Kronecker rotations materialised as full matrices; a streaming implementation would remove most of that, but none has been built. Accuracy is the mean over seeds where three seeds exist; one-seed results are marked.</p>
+  </section>
+
+  <section>
+    <h2>What the evidence supports</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Claim</th><th>Status</th><th>Evidence</th></tr></thead>
+        <tbody>
+          <tr><td>Matches the matched CNN on accuracy</td><td><span class="chip bad">✕ not supported</span></td><td>v43-S 85.15 ± 0.28 vs CNN-w64 90.40 ± 0.17 (3 seeds). PE-GADTRN-M at near-equal size: 86.58 (1 seed).</td></tr>
+          <tr><td>Better data efficiency</td><td><span class="chip bad">✕ not supported</span></td><td>At 2,500 images 55.7 vs 65.4; at 5,000, 64.2 vs 76.4. The CNN's lead grows as data shrinks.</td></tr>
+          <tr><td>Few-shot new classes</td><td><span class="chip warn">≈ tie</span></td><td>Closed-form readout on 5 unseen classes: tie at 1–5 shots, CNN ahead at 20 (74.1 vs 71.1).</td></tr>
+          <tr><td>Smaller model</td><td><span class="chip warn">! partial</span></td><td>v43-S is 38% smaller than CNN-w64. Pure-DTRN-S is 95% smaller but much less accurate. Equal-size CNN comparison running.</td></tr>
+          <tr><td>Less compute per image</td><td><span class="chip good">✓ supported vs CNN-w64</span></td><td>v43-S 6.3M MACs vs 19.3M. Against an equal-size CNN, pure DTRN needs about 5× more.</td></tr>
+          <tr><td>Real-time single-image latency on CPU</td><td><span class="chip bad">✕ not supported</span></td><td>5.2 ms vs 2.1 ms per image at batch 1 (torch CPU). Faster in batches: 0.27 vs 0.75 ms.</td></tr>
+          <tr><td>Smaller anomaly memory bank</td><td><span class="chip good">✓ supported</span></td><td>2.15 MB vs 5.85 MB on the synthetic inspection test (both near-perfect on that easy set).</td></tr>
+          <tr><td>Torch-free deployable runtime</td><td><span class="chip good">✓ supported</span></td><td>533 KB NumPy export, max error 8e-7, 100% prediction agreement, 3.6 ms per image.</td></tr>
+          <tr><td>Lower peak RAM at equal accuracy</td><td><span class="chip bad">✕ not supported</span></td><td>At equal int8 activation RAM, the equal-size CNN leads every DTRN arm. Activation RAM tracks layer width, which rotations do not change.</td></tr>
+          <tr><td>Rotations tolerate low-bit activations</td><td><span class="chip bad">✕ not supported</span></td><td>Post-training activation quantisation, 2 seeds. Pure-DTRN-S falls from 57.6% to 55.3 / 43.6 / 13.6% at 8 / 6 / 4 bits; the same-RAM CNN-w16 falls from 78.2% to 77.5 / 69.6 / 57.0%. v43-S holds to 5 bits (83.8%, 50 KB), about level with int8 CNN-w24 (83.1%, 48 KB). v43 without rotations is just as robust (84.1%), so rotations are not the cause. Keeping the first and last layers at 8 bits helps the CNNs more (CNN-w16 at 4 bits: 57.0 → 64.5%) than pure DTRN (13.6 → 18.8%). Because the first layer usually holds the peak tensor, this exemption also gives back most of the RAM saving.</td></tr>
+          <tr><td>RoPE beats learned positions (v43)</td><td><span class="chip bad">✕ not supported</span></td><td>84.36 ± 0.32 with RoPE vs 85.15 ± 0.28 learned (3 seeds each): 0.8 points worse, with 15.7k fewer parameters. Unlike in Ant Farm's language model, learned positions win here.</td></tr>
+          <tr><td>Rotations add value</td><td><span class="chip bad">✕ not supported</span></td><td>Removing the Givens rotation: 85.39 vs 85.15, and 10% faster training.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Recommended niche</h2>
+    <div class="callout prose">
+      <h3>Per-SKU visual anomaly screening on low-cost line hardware</h3>
+      <p>A manufacturer with hundreds of part variants and a cheap camera or microcontroller at each station. Each variant gets its own pass/fail anomaly model, set up on the line from about 20 good parts, with no labelled defects, no cloud and no ML engineer. Models are kilobytes, so one device holds dozens and swaps them at changeover, and updates travel over fieldbus, LoRa or cellular IoT.</p>
+      <p>It fits because it rewards what the engine actually has: small model files, a small memory bank, closed-form setup from a few examples and no runtime dependencies. It tolerates a few points of accuracy because the model screens parts ahead of a human or a second check. It is Product A from the original proposal, narrowed, and MVTec AD 2 is the right benchmark for it, scored per kilobyte of total system at 5–20 good examples.</p>
+    </div>
+    <div class="grid2">
+      <div class="callout">
+        <h3>Runner-up: remote battery cameras</h3>
+        <p class="meta">Crop-pest traps, wildlife cameras and meter reading, with models updated over satellite or LoRa. Size matters, but so does energy per image, which is where pure DTRN is currently weakest.</p>
+      </div>
+      <div class="callout">
+        <h3>Runner-up: audio events on wearables</h3>
+        <p class="meta">Stage 2 of the Ant Farm extension. A large market, but crowded, and the audio variant has not been built.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Go / no-go gates</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Gate</th><th>Pass condition</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>1. RAM frontier (CIFAR-10)</td><td>Within 0.5 points of an optimised int8 CNN at ≤ ¼ of its measured peak RAM (2× is acceptable only if it crosses a real hardware boundary).</td><td><span class="chip bad">✕ failed</span></td></tr>
+          <tr><td>2. MVTec AD 2 few-shot</td><td>At 5–20 good parts, detection and localisation within 5 points of the equal-footprint CNN at ≤ 50% of total system size.</td><td><span class="chip wait">blocked · dataset needs registration</span></td></tr>
+          <tr><td>3. Measured deployment</td><td>Measured on target hardware, including runtime buffers, materialised rotation coefficients and I/O. Accuracy loss from int8 under 0.5 points; latency penalty no more than 20%. The CNN gets the same tooling (CMSIS-NN, patch-based execution).</td><td><span class="chip wait">not started</span></td></tr>
+          <tr><td>4. Low-bit activations (cheap hypothesis)</td><td>Rotations preserve norms, so activation ranges are bounded. Test whether 4-bit activations hold accuracy better than they do for an equal-size CNN. This is the only RAM mechanism specific to the architecture.</td><td><span class="chip bad">✕ failed</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Method and caveats</h2>
+    <ul class="points prose meta">
+      <li>All CIFAR-10 runs: 40 epochs on CPU (the v43 paper used 160), the v43 recipe without AutoAugment, EMA with warmup, three seeds unless marked. Absolute numbers are lower than the paper's; comparisons are within one recipe.</li>
+      <li>An earlier overnight batch was discarded: a fixed EMA decay left short runs near their random initialisation. Fixed, with a regression test, and every run here uses the fix.</li>
+      <li>CIFAR-10 is a proxy. The niche is decided by inspection data, which has not been run.</li>
+      <li>Pure DTRN follows Ant Farm's rotation ant: Kronecker SO(d) rotations, Givens mixers, a trace bottleneck and diagonal scales, with no free weight matrices except optional dense attention projections.</li>
+    </ul>
+  </section>
+
+  <p class="foot">Source: Vision Engine runs on the research cluster, 7–8 Nov 2026. Raw results in runs/cluster/ and DESIGN.md §4b.</p>
+</div>
+
+<script>
+// Frontier data. acc: mean CIFAR-10 test accuracy (%), null while running. seeds: number of seeds in the mean.
+const ROWS = [
+  { name: "CNN-w64", fam: 1, params: 222922, macs: 19.31, ram: 128.0, acc: 90.40, sd: 0.17, seeds: 3 },
+  { name: "CNN-w32", fam: 1, params: 60266, macs: 5.59, ram: 64.0, acc: 85.81, sd: 0.10, seeds: 3 },
+  { name: "CNN-w24", fam: 1, params: 35602, macs: 3.43, ram: 48.0, acc: 83.38, sd: 0.18, seeds: 3 },
+  { name: "CNN-w16", fam: 1, params: 17338, macs: 1.78, ram: 32.0, acc: 78.14, sd: 0.28, seeds: 3 },
+  { name: "CNN-w12", fam: 1, params: 10606, macs: 1.14, ram: 24.0, acc: 73.79, sd: 0.42, seeds: 3 },
+  { name: "CNN-w8", fam: 1, params: 5474, macs: 0.64, ram: 16.0, acc: 65.38, sd: 0.30, seeds: 3 },
+  { name: "ResNet-8 (MLPerf Tiny)", fam: 1, params: 78042, macs: 12.50, ram: 48.0, acc: 83.29, seeds: 2 },
+  { name: "PE-GADTRN-M", fam: 2, params: 211372, macs: null, ram: 96.0, acc: 86.58, seeds: 1 },
+  { name: "PE-GADTRN-S", fam: 2, params: 138106, macs: 6.29, ram: 80.0, acc: 85.15, sd: 0.28, seeds: 3 },
+  { name: "PE-GADTRN-S, no rotation", fam: 2, params: 137554, macs: 6.15, ram: 80.0, acc: 85.39, sd: 0.31, seeds: 3 },
+  { name: "PE-GADTRN-S, RoPE", fam: 2, params: 122362, macs: 6.29, ram: 80.0, acc: 84.36, sd: 0.32, seeds: 3 },
+  { name: "PE-GADTRN-XS", fam: 2, params: 46705, macs: 2.22, ram: 48.0, acc: 79.10, seeds: 2 },
+  { name: "Pure-DTRN-L", fam: 3, params: 28154, macs: 17.87, ram: 3088.0, acc: 61.59, sd: 0.47, seeds: 3 },
+  { name: "Pure-DTRN-S", fam: 3, params: 10076, macs: 5.37, ram: 828.0, acc: 57.55, sd: 0.08, seeds: 3 },
+  { name: "Pure-DTRN-S, gated bottleneck", fam: 3, params: 11772, macs: 5.37, ram: 828.0, acc: 59.16, seeds: 1 },
+  { name: "Pure-DTRN-S, rotation attention", fam: 3, params: 11968, macs: 6.19, ram: 828.0, acc: 55.37, sd: 1.26, seeds: 3 },
+  { name: "Pure-DTRN-S, dense attention", fam: 3, params: 91452, macs: 7.26, ram: 828.0, acc: 63.69, sd: 1.86, seeds: 3 },
+  { name: "PE-GADTRN v44, narrow stem, wide body", fam: 2, params: 353777, macs: 10.96, ram: 30.0, acc: 87.48, sd: 0.68, seeds: 2 },
+  { name: "PE-GADTRN v44-S, narrow stem", fam: 2, params: 138098, macs: 5.64, ram: 30.0, acc: 84.97, sd: 0.49, seeds: 2 },
+  { name: "CNN, narrow stem, wide body (control)", fam: 1, params: 323634, macs: 9.47, ram: 30.0, acc: 87.49, sd: 0.00, seeds: 2 },
+  { name: "CNN, narrow stem, mid body (control)", fam: 1, params: 138962, macs: 4.72, ram: 30.0, acc: 85.87, sd: 0.16, seeds: 2 },
+];
+const TARGET = { params: 22292, acc: 85.40 };   // 10% of CNN-w64's params, 5 points below its accuracy
+
+const fmtK = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + "k" : String(n);
+const famVar = f => ["", "--s1", "--s2", "--s3"][f];
+
+function renderTable() {
+  const tb = document.querySelector("#frontier tbody");
+  tb.innerHTML = ROWS.slice().sort((a, b) => a.fam - b.fam || b.params - a.params).map(r => {
+    const acc = r.acc == null ? '<span class="chip wait">running</span>'
+      : `<span class="num">${r.acc.toFixed(2)}${r.sd != null ? " ± " + r.sd.toFixed(2) : ""}%</span>${r.seeds && r.seeds < 3 ? ` <span class="foot">(${r.seeds} seed${r.seeds > 1 ? "s" : ""})</span>` : ""}`;
+    return `<tr><td><i class="key" style="background:var(${famVar(r.fam)})"></i>${r.name}</td>
+      <td class="r"><span class="num">${r.params.toLocaleString("en-US")}</span></td>
+      <td class="r"><span class="num">${(r.params / 1024).toFixed(1)} KB</span></td>
+      <td class="r"><span class="num">${r.macs == null ? "–" : r.macs.toFixed(1) + "M"}</span></td>
+      <td class="r"><span class="num">${r.ram == null ? "–" : r.ram.toFixed(0) + " KB"}</span></td>
+      <td class="r">${acc}</td></tr>`;
+  }).join("");
+}
+
+function renderChart() {
+  const svg = document.getElementById("chart"), NS = "http://www.w3.org/2000/svg";
+  const W = 820, H = 380, m = { l: 56, r: 24, t: 16, b: 48 };
+  const x0 = Math.log10(4000), x1 = Math.log10(300000), y0 = 50, y1 = 95;
+  const X = p => m.l + (Math.log10(p) - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = a => m.t + (1 - (a - y0) / (y1 - y0)) * (H - m.t - m.b);
+  const el = (t, a, parent = svg) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); parent.appendChild(e); return e; };
+  svg.innerHTML = "";
+  const grid = "var(--rule)";
+  for (let a = 50; a <= 95; a += 5) {
+    el("line", { x1: m.l, x2: W - m.r, y1: Y(a), y2: Y(a), stroke: grid, "stroke-width": 1 });
+    el("text", { x: m.l - 8, y: Y(a) + 4, "text-anchor": "end" }).textContent = a + "%";
+  }
+  for (const p of [5000, 10000, 20000, 50000, 100000, 200000]) {
+    el("line", { x1: X(p), x2: X(p), y1: m.t, y2: H - m.b, stroke: grid, "stroke-width": 1, "stroke-dasharray": "2 4" });
+    el("text", { x: X(p), y: H - m.b + 18, "text-anchor": "middle" }).textContent = fmtK(p);
+  }
+  el("text", { x: (m.l + W - m.r) / 2, y: H - 8, "text-anchor": "middle", class: "lbl" }).textContent = "Parameters (log scale)";
+  // target ring
+  el("circle", { cx: X(TARGET.params), cy: Y(TARGET.acc), r: 16, fill: "none", stroke: "var(--ink-3)", "stroke-width": 1.5, "stroke-dasharray": "4 3" });
+  el("text", { x: X(TARGET.params), y: Y(TARGET.acc) - 22, "text-anchor": "middle", class: "lbl" }).textContent = "target";
+  const tip = document.getElementById("tip"), card = document.getElementById("chartCard");
+  const done = ROWS.filter(r => r.acc != null);
+  for (const r of done) {
+    const g = el("g", { tabindex: 0, role: "img", "aria-label": `${r.name}: ${r.acc}% at ${r.params} parameters` });
+    el("circle", { cx: X(r.params), cy: Y(r.acc), r: 6, fill: `var(${famVar(r.fam)})`, stroke: "var(--surface)", "stroke-width": 2 }, g);
+    el("circle", { cx: X(r.params), cy: Y(r.acc), r: 14, fill: "transparent" }, g);
+    const show = () => {
+      tip.hidden = false;
+      tip.innerHTML = `<strong>${r.name}</strong><br>${r.acc.toFixed(2)}%${r.sd != null ? " ± " + r.sd.toFixed(2) : ""} · ${r.params.toLocaleString("en-US")} params${r.seeds && r.seeds < 3 ? " · " + r.seeds + " seed" + (r.seeds > 1 ? "s" : "") : ""}`;
+      const box = svg.getBoundingClientRect(), s = box.width / W;
+      let left = X(r.params) * s + 16, top = Y(r.acc) * s - 10;
+      if (left + 240 > box.width) left = X(r.params) * s - 250;
+      tip.style.left = left + "px"; tip.style.top = top + "px";
+    };
+    g.addEventListener("mouseenter", show); g.addEventListener("focus", show);
+    g.addEventListener("mouseleave", () => tip.hidden = true); g.addEventListener("blur", () => tip.hidden = true);
+  }
+  // direct labels for the anchor points only
+  const lab = (name, dx, dy, anchor) => {
+    const r = ROWS.find(q => q.name === name); if (!r || r.acc == null) return;
+    el("text", { x: X(r.params) + dx, y: Y(r.acc) + dy, "text-anchor": anchor, class: "lbl" }).textContent = name;
+  };
+  lab("CNN-w64", -10, -10, "end");
+  lab("PE-GADTRN-S", -10, 18, "end");
+  const pending = ROWS.length - done.length;
+  if (pending) el("text", { x: m.l + 8, y: H - m.b - 10, class: "lbl" }).textContent = `${pending} more models running; points appear as they finish`;
+}
+renderTable(); renderChart();
+</script>

@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:gg:spatial-result:v1",
+  "title": "GG Spatial Result v1 (offline contract; Station evidence signing: RFC 8785 record_hash + Ed25519)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "request_id",
+    "result_id",
+    "operation",
+    "created_at",
+    "station_id",
+    "engine_version",
+    "model_id",
+    "model_hash",
+    "input_hashes",
+    "calibration_id",
+    "source_frame",
+    "target_frame",
+    "units",
+    "status",
+    "measurements",
+    "quality_flags",
+    "uncertainty",
+    "provenance",
+    "review_status",
+    "seq",
+    "record_hash",
+    "previous_audit_hash"
+  ],
+  "properties": {
+    "schema": {
+      "const": "gg-spatial-result/1"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "result_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "station_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "part_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sku_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "operation": {
+      "enum": [
+        "register_clouds",
+        "estimate_pose",
+        "inspect_surface",
+        "compare_reference",
+        "describe_part"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "engine_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_hash": {
+      "type": "string",
+      "minLength": 8
+    },
+    "input_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 8
+      }
+    },
+    "calibration_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_frame": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_frame": {
+      "type": "string",
+      "minLength": 1
+    },
+    "units": {
+      "const": "m"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "review_required",
+        "insufficient_data",
+        "invalid_calibration",
+        "unsupported",
+        "error"
+      ]
+    },
+    "T_source_to_target": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "measurements": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "integer",
+          "string",
+          "boolean",
+          "null"
+        ]
+      }
+    },
+    "quality_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "integer",
+          "string",
+          "null"
+        ]
+      }
+    },
+    "not_measured": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "review_status": {
+      "enum": [
+        "review_required",
+        "reviewed_accept",
+        "reviewed_reject",
+        "reviewed_uncertain"
+      ]
+    },
+    "operator_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "previous_audit_hash": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{64}|genesis)$"
+    },
+    "signature": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "alg",
+            "key_id",
+            "value"
+          ],
+          "properties": {
+            "alg": {
+              "const": "ed25519"
+            },
+            "key_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "engine",
+        "source_uri"
+      ],
+      "properties": {
+        "engine": {
+          "type": "string"
+        },
+        "source_uri": {
+          "type": "string"
+        },
+        "solver": {
+          "type": "string"
+        },
+        "hardware": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "record_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
