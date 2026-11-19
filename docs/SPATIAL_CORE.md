@@ -258,6 +258,10 @@ or `--previous`.
   writing an unsigned record. `station-init` refuses a folder that already has either file, and
   refuses without `cryptography`.
 * An `hmac-sha256` Station is refused: Diamond verifies with the public key and can't check HMAC.
+  A Station first started by `station.py` on a machine WITHOUT the `cryptography` package gets an HMAC identity, and
+  its 3D results can't be signed. Before a Station's first start, install `cryptography` or run
+  `python3 -m vision_engine.spatial station-init --station-root <folder>` (which `station.py` then loads unchanged).
+  Station sessions verified this on 7356e0b.
   `station.json`'s `key_id` must equal sha256(public key)[:16], and `station.key` must be the
   private half of that public key.
 * Results are appended to `DIR/spatial_results.jsonl`, a chain separate from `results.jsonl`:
