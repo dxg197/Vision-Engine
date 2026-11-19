@@ -13,7 +13,7 @@ Per-SKU visual anomaly screening, set up on the line from about 20 good parts. I
 | **Changeover** | Switches the active SKU. Each SKU is one file of about 120 KB at the defaults, so one device holds hundreds. | `Station.changeover` |
 | **Bundles** | Exports or imports SKU files with a manifest and a SHA-256 hash per file, for updates over slow plant links. The station refuses a bundle if any hash or the backbone fingerprint doesn't match, and keeps its own copy of a SKU when the bundle's copy is older. | `Station.export_bundle`, `Station.import_bundle` |
 
-Every action is appended to `audit.jsonl` in the station folder, with exactly the same keys as before. Diamond's file adapter rejects unknown keys, and a test pins the key sets. Every inspection and review is *also* written to `results.jsonl` as a signed, hash-chained `gg-inspection-result/1` record (see *Evidence records* below).
+Every action is appended to `audit.jsonl` in the station folder, with exactly the same keys as before. Diamond's file adapter rejects unknown keys, and a test pins the key sets. Every inspection and review is *also* written to `results.jsonl` as a signed, hash-chained `gg-inspection-result/1` record (see *Evidence records* below). 3D spatial results signed with the station's identity go to a separate chain, `spatial_results.jsonl` (`gg-spatial-result/1`; see `docs/SPATIAL_CORE.md`).
 
 ## Running it
 

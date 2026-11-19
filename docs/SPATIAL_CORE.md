@@ -29,6 +29,14 @@ python3 -m vision_engine.spatial register --source scan.ply --source-units mm \
 python3 -m vision_engine.spatial compare  ...same arguments... [--transform result.json]
 python3 -m vision_engine.spatial validate result.json [--public-key key.pub]
 python3 -m vision_engine.spatial keygen --out key.pem --public-out key.pub
+
+# signed by an Inspection Station's own identity, appended to its spatial_results.jsonl
+python3 -m vision_engine.spatial register ...files, units, frames... --station-root stations/line1 \
+    [--request-id job-123] [--out result.json]
+python3 -m vision_engine.spatial compare  ...same... --station-root stations/line1 [--transform result.json]
+python3 -m vision_engine.spatial verify-log  --station-root stations/line1
+python3 -m vision_engine.spatial station-key --station-root stations/line1   # public key for Diamond
+python3 -m vision_engine.spatial station-init --station-root stations/new    # only for a folder with no identity
 ```
 
 Exit codes:
@@ -36,7 +44,7 @@ Exit codes:
 | Code | Meaning |
 |---|---|
 | 0 | A valid result was produced. Its `status` can still be an abstention; stderr prints the status, flags and reason. |
-| 1 | `validate` found the record invalid, or the signature does not verify. |
+| 1 | `validate` found the record invalid, or the signature does not verify; `verify-log` found a bad line. |
 | 2 | Refused. Causes: bad or missing units, an unreadable, oversize or symlinked file, a bad transform or key, an output file that already exists, or `--backend open3d` without open3d installed. |
 
 `--out` never overwrites a file. Without `--out`, the JSON goes to stdout.
@@ -238,6 +246,39 @@ Signing is optional:
 * `sign_result` refuses a record whose `record_hash` doesn't match its contents.
 * A test checks a signed spatial result with the Station's own `evidence.verify_signature`.
 
+### Signing with the Station's own identity (`--station-root`)
+
+`--station-root DIR` makes the Inspection Station in `DIR` the signer instead of a key file the
+caller passes (`spatial/station_log.py`). It cannot be combined with `--station-id`, `--sign-key`
+or `--previous`.
+
+* `station_id` and the key come from `DIR/station.json` and `DIR/station.key`. They are read,
+  never created: a missing `station.json` is refused with how to create one (`station-init`, or
+  running the Station there once), and a folder without `station.key` is refused rather than
+  writing an unsigned record. `station-init` refuses a folder that already has either file, and
+  refuses without `cryptography`.
+* An `hmac-sha256` Station is refused: Diamond verifies with the public key and can't check HMAC.
+  `station.json`'s `key_id` must equal sha256(public key)[:16], and `station.key` must be the
+  private half of that public key.
+* Results are appended to `DIR/spatial_results.jsonl`, a chain separate from `results.jsonl`:
+  seq 1 with `previous_audit_hash` `"genesis"`, then the previous spatial `record_hash`. Only
+  `gg-spatial-result/1` lines belong there; an inspection record replayed into it fails.
+* Every append takes an exclusive lock on `DIR/spatial_results.jsonl.lock`, re-reads and verifies
+  the whole log (no per-process cache), re-chains, seals and signs the record, checks the
+  signature against `station.json`, then appends one line (`O_APPEND`, fsync). Two processes
+  can't fork the chain. A log that fails verification is never appended to.
+* A `request_id` already in the log returns the stored record and writes nothing to the log
+  (stderr says so). `--out` gets the logged record too; a retry with the same `--out` that already
+  holds it is accepted.
+* `verify-log` walks the log (schema, semantic checks, seq, chain, station_id, Ed25519 signature
+  against `station.json`, duplicate request_ids) and prints `{"ok", "records", "first_error":
+  {"line", "reason"}}`; exit 1 on the first bad line.
+* `station-key` prints `station_id`, `alg`, `key_id` and the base64 raw public key (never the
+  private key). The owner pins it in Diamond with
+  `gg-llm inspection spatial-trust <station_id> --key <base64>`.
+* A test re-implements Diamond's check independently (sha256 of the canonical record without
+  `record_hash`/`signature`, Ed25519 over the hash bytes, key_id, seq/previous chain).
+
 ## Measured (research VM, 2026-11-18)
 
 **The VM is not the reference 8 GB M1. The handoff's ≤ 2 s p95 target on the M1 is therefore
@@ -282,11 +323,11 @@ The test suite runs on the same VM:
 python3 -m pytest -q tests/test_spatial_*.py
 ```
 
-Result: 86 passed, 0 skipped. The signing tests ran (`cryptography` 50.0.2 installed).
+Result: 97 passed, 0 skipped. The signing tests ran (`cryptography` 50.0.2 installed).
 Without it they skip and say so.
 
-The same 86 also pass in a venv with **no torch** (numpy, scipy, pytest, cryptography only). The
-full Vision Engine suite (`python3 -m pytest -q tests`, with torch) gives 174 passed and 2
+The same 97 also pass in a venv with **no torch** (numpy, scipy, pytest, cryptography only). The
+full Vision Engine suite (`python3 -m pytest -q tests`, with torch) gives 185 passed and 2
 skipped; the skips are the mobile-parity tests, which need Node 18 or newer.
 
 The timing and accuracy figures above were measured before the switch to the Station signing

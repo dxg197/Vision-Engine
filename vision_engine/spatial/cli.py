@@ -1,4 +1,7 @@
-"""python3 -m vision_engine.spatial {register,compare,validate,keygen}
+"""python3 -m vision_engine.spatial {register,compare,validate,keygen,station-init,station-key,verify-log}
+
+``--station-root DIR`` (register/compare) signs with that Inspection Station's own identity and appends
+to DIR/spatial_results.jsonl (see station_log.py); it replaces --station-id/--sign-key/--previous.
 
 Exit codes: 0 = a valid result was produced (its "status" may still be an abstention; it is
 printed on stderr), 1 = validate found the record invalid / signature bad, 2 = refused (bad input,
@@ -7,6 +10,8 @@ units, file, transform, key, or arguments).
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
 
 from .geometry import TransformError
@@ -15,6 +20,8 @@ from .open3d_backend import BackendUnavailable
 from .registration import RegistrationParams
 from .result import ResultError, chain_from, load_result, to_json, validate_result, write_result
 from .signing import GENESIS, SignatureError, SigningUnavailable, generate_keypair, verify_result
+from .station_log import (SpatialStationLog, StationIdentityError, init_station, station_key_info,
+                          verify_spatial_log)
 
 UNITS = sorted(UNIT_TO_METERS)
 
@@ -26,7 +33,9 @@ def _add_common(sp):
     sp.add_argument("--target-units", required=True, choices=UNITS, help="units the TARGET file is in (declared)")
     sp.add_argument("--source-frame", required=True)
     sp.add_argument("--target-frame", required=True)
-    sp.add_argument("--station-id", required=True)
+    sp.add_argument("--station-id", help="station id for a result signed with --sign-key (or unsigned)")
+    sp.add_argument("--station-root", help="Inspection Station folder: sign with ITS identity and append to "
+                                           "spatial_results.jsonl there (excludes --station-id/--sign-key/--previous)")
     sp.add_argument("--sku-id")
     sp.add_argument("--part-id")
     sp.add_argument("--calibration-id")
@@ -65,20 +74,83 @@ def _emit(res, out):
                      + (f"; {reason}" if reason else "") + "\n")
 
 
+def _out_matches(out, rec) -> bool:
+    """True if ``out`` already holds exactly this record (an idempotent retry); False if it is absent."""
+    if not out or not os.path.lexists(out):
+        return False
+    try:
+        return load_result(out).get("record_hash") == rec["record_hash"]
+    except ResultError:
+        return False
+
+
 def _cmd_register(a, compare=False):
     from .pipeline import compare_reference, register_clouds
+    log = None
+    if a.station_root:
+        log = SpatialStationLog(a.station_root)
+        if a.request_id:
+            existing = log.find(a.request_id)
+            if existing is not None:
+                return _emit_logged(existing, a.out, created=False)
+        if a.out and os.path.lexists(a.out):
+            raise FileExistsError(f"--out {a.out} already exists (results are never overwritten)")
+        station_id, prev, seq, sign_key = log.station_id, GENESIS, 1, None
+    else:
+        station_id, sign_key = a.station_id, a.sign_key
+        prev, seq = chain_from(a.previous, station_id) if a.previous else (GENESIS, 1)
     src, tgt = _load(a)
-    prev, seq = chain_from(a.previous, a.station_id) if a.previous else (GENESIS, 1)
-    kw = dict(station_id=a.station_id, source_frame=a.source_frame, target_frame=a.target_frame, params=_params(a),
+    kw = dict(station_id=station_id, source_frame=a.source_frame, target_frame=a.target_frame, params=_params(a),
               sku_id=a.sku_id, part_id=a.part_id, calibration_id=a.calibration_id, request_id=a.request_id,
-              previous_audit_hash=prev, seq=seq, sign_key=a.sign_key)
+              previous_audit_hash=prev, seq=seq, sign_key=sign_key)
     if compare:
         tr = load_result(a.transform) if a.transform else None
         res, _ = compare_reference(src, tgt, transform_result=tr, **kw)
     else:
         res = register_clouds(src, tgt, **kw)
+    if log is not None:
+        rec, created = log.append(res)          # re-chained, sealed and signed under the file lock
+        return _emit_logged(rec, a.out, created)
     _emit(res, a.out)
     return 0
+
+
+def _emit_logged(rec, out, created):
+    if created or not _out_matches(out, rec):
+        _emit(rec, out)
+    else:
+        _emit(rec, None)
+    where = f"seq {rec['seq']} in {rec['station_id']}'s spatial_results.jsonl"
+    sys.stderr.write(("appended as " if created else
+                      f"request_id {rec['request_id']} was already recorded; nothing written to the log. ")
+                     + where + "\n")
+    return 0
+
+
+def _cmd_station_init(a):
+    info = init_station(a.station_root)
+    sys.stdout.write(json.dumps(info, indent=1) + "\n")
+    sys.stderr.write(f"created a new ed25519 Station identity in {a.station_root} (station.key mode 0600)\n")
+    return 0
+
+
+def _cmd_station_key(a):
+    info = station_key_info(a.station_root)
+    sys.stdout.write(json.dumps(info, indent=1) + "\n")
+    sys.stderr.write("pin it in Diamond with:\n  gg-llm inspection spatial-trust "
+                     f"{info['station_id']} --key {info['public_key']}\n")
+    return 0
+
+
+def _cmd_verify_log(a):
+    rep = verify_spatial_log(a.station_root)
+    sys.stdout.write(json.dumps(rep, indent=1) + "\n")
+    if rep["ok"]:
+        sys.stderr.write(f"spatial_results.jsonl: ok, {rep['records']} record(s), station {rep['station_id']}\n")
+        return 0
+    e = rep["first_error"]
+    sys.stderr.write(f"invalid: line {e['line']}: {e['reason']}\n")
+    return 1
 
 
 def _cmd_validate(a):
@@ -130,11 +202,27 @@ def build_parser() -> argparse.ArgumentParser:
     k = sub.add_parser("keygen", help="write a NEW Ed25519 signing key to a path you choose")
     k.add_argument("--out", required=True)
     k.add_argument("--public-out")
+    si = sub.add_parser("station-init", help="create a NEW ed25519 Station identity in a folder that has none")
+    si.add_argument("--station-root", required=True)
+    sk = sub.add_parser("station-key", help="print the Station's public key (station_id, key_id, base64) for Diamond")
+    sk.add_argument("--station-root", required=True)
+    vl = sub.add_parser("verify-log", help="check the Station's spatial_results.jsonl: schema, chain, signatures")
+    vl.add_argument("--station-root", required=True)
     return ap
 
 
 def main(argv=None) -> int:
-    a = build_parser().parse_args(argv)
+    ap = build_parser()
+    a = ap.parse_args(argv)
+    if a.cmd in ("register", "compare"):
+        if a.station_root:
+            clash = [f for f, v in (("--station-id", a.station_id), ("--sign-key", a.sign_key),
+                                    ("--previous", a.previous)) if v]
+            if clash:
+                ap.error(f"--station-root cannot be combined with {', '.join(clash)}: the Station's own "
+                         "identity, key and chain are used")
+        elif not a.station_id:
+            ap.error("one of --station-id or --station-root is required")
     try:
         if a.cmd == "register":
             return _cmd_register(a)
@@ -144,8 +232,14 @@ def main(argv=None) -> int:
             return _cmd_validate(a)
         if a.cmd == "keygen":
             return _cmd_keygen(a)
+        if a.cmd == "station-init":
+            return _cmd_station_init(a)
+        if a.cmd == "station-key":
+            return _cmd_station_key(a)
+        if a.cmd == "verify-log":
+            return _cmd_verify_log(a)
     except (IngestError, ResultError, TransformError, SignatureError, SigningUnavailable, BackendUnavailable,
-            ValueError, FileExistsError) as e:
+            StationIdentityError, ValueError, FileExistsError, OSError) as e:
         sys.stderr.write(f"refused: {e}\n")
         return 2
     return 2
