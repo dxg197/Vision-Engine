@@ -67,6 +67,16 @@ blur_noise and size_outlier scenes where both binaries reconstruct.
   over textured cases.
 - **B4 (exact poses only):** no case gets worse by more than max(2 mm, 25%).
 
-## Result
+## Result (run 2026-11-21; `runs/photo-measure/bugfix-regression/score.txt`)
 
-Not yet run.
+**PASSED.** All 13 checks were met, and no case was harmed under any noise model.
+
+| Noise | Off-surface share (old → new) | Median object error (old → new) | Released points (old → new) |
+|---|---|---|---|
+| Jitter | 2.4% → 1.1% | 14.4 → 13.7 mm | 8,869 → 12,152 |
+| Drift | 8.7% → 8.1% | 17.4 → 17.1 mm | 11,954 → 13,129 |
+| Exact poses | 0.41% → 0.38% | 1.74 → 1.63 mm | 13,264 → 13,273 |
+
+The only status change was seed1313-handheld/low_texture under jitter, which
+moved from retake to reconstructed. Every textured case reconstructed in both
+binaries (18 of 18 per noise model).
