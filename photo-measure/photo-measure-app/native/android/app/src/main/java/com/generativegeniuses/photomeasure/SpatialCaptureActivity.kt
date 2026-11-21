@@ -35,7 +35,10 @@ import java.util.UUID
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-/** Native scan UI exports a folder for the companion reconstruction SDK. */
+/**
+ * Native scan UI. After capture it reconstructs on the phone (photo-measure-core),
+ * adds reconstruction.json to the folder, and exports the folder.
+ */
 class SpatialCaptureActivity : Activity() {
     private lateinit var surface: GLSurfaceView
     private lateinit var overlay: CropOverlay
@@ -55,6 +58,8 @@ class SpatialCaptureActivity : Activity() {
     private var permissionRequested = false
     private var availabilityAttempts = 0
     private var savedFrames = 0
+    /** Compact on-phone reconstruction summary (or {"error": ...}) for the scan payload. */
+    @Volatile private var reconstruction: JSONObject? = null
     private val exportRequest = 47
 
     override fun onCreate(state: Bundle?) {
@@ -188,15 +193,28 @@ class SpatialCaptureActivity : Activity() {
         status.text = "Finishing capture files…"
         capture.finish { result ->
             result.onFailure { error -> deliverError(error.message ?: "Capture failed") }
-                .onSuccess {
+                .onSuccess { directory ->
                     if (isFinishing || isDestroyed) { deliverError("Capture screen closed before export."); return@onSuccess }
-                    status.text = "Choose a folder. The scan will be saved in its own subfolder for companion reconstruction."
-                    try {
-                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION), exportRequest)
-                    } catch (error: Exception) { deliverError(error.message ?: "Folder export is unavailable") }
+                    status.text = "Reconstructing on this phone…"
+                    // pm_reconstruct runs for seconds: keep it off the UI thread.
+                    Thread {
+                        val summary = SpatialReconstruction.run(directory)
+                        runOnUiThread { reconstruction = summary; chooseExportFolder() }
+                    }.start()
                 }
         }
+    }
+
+    private fun chooseExportFolder() {
+        if (completed) return
+        if (isFinishing || isDestroyed) { deliverError("Capture screen closed before export."); return }
+        val done = reconstruction?.optString("status").orEmpty()
+        status.text = (if (done.isNotEmpty()) "On-phone reconstruction finished ($done). " else "On-phone reconstruction did not complete. ") +
+            "Choose a folder. The scan will be saved in its own subfolder."
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION), exportRequest)
+        } catch (error: Exception) { deliverError(error.message ?: "Folder export is unavailable") }
     }
 
     @Deprecated("Platform Activity result API keeps this capture module dependency-light")
@@ -216,10 +234,14 @@ class SpatialCaptureActivity : Activity() {
                     DocumentsContract.Document.MIME_TYPE_DIR, capture.directory.name)
                     ?: throw IllegalStateException("Could not create capture folder")
                 createdFolder = folder
-                val files = capture.directory.listFiles()?.filter { it.name == "manifest.json" || it.name.matches(Regex("frame_[0-9]{4}\\.jpg")) }
-                    ?.sortedBy { if (it.name == "manifest.json") "z" else it.name }
+                val files = capture.directory.listFiles()?.filter {
+                        it.name == "manifest.json" || it.name == SpatialReconstruction.REPORT_FILE || it.name.matches(Regex("frame_[0-9]{4}\\.jpg"))
+                    }
+                    ?.sortedBy { if (it.name == "manifest.json") "z" else it.name } // manifest last
                     ?: throw IllegalStateException("Capture files are unavailable")
-                check(files.size == savedFrames + 1) { "Capture frame inventory differs" }
+                // Frames + manifest, plus reconstruction.json when the on-phone core produced a report.
+                val reportFiles = if (File(capture.directory, SpatialReconstruction.REPORT_FILE).isFile) 1 else 0
+                check(files.size == savedFrames + 1 + reportFiles) { "Capture frame inventory differs" }
                 for (file in files) {
                     val uri = DocumentsContract.createDocument(contentResolver, folder,
                         if (file.name.endsWith(".jpg")) "image/jpeg" else "application/json", file.name)
@@ -233,7 +255,8 @@ class SpatialCaptureActivity : Activity() {
                 runOnUiThread {
                     deliver(JSONObject().put("mode", "scan").put("schemaVersion", "diamond-spatial-export/1")
                         .put("exported", true).put("sessionId", capture.sessionId).put("frameCount", savedFrames)
-                        .put("filename", capture.directory.name).put("accuracyValidated", false))
+                        .put("filename", capture.directory.name).put("accuracyValidated", false)
+                        .put("reconstruction", reconstruction ?: JSONObject().put("error", "On-phone reconstruction did not run.")))
                 }
             } catch (error: Exception) {
                 createdFolder?.let { try { DocumentsContract.deleteDocument(contentResolver, it) } catch (_: Exception) {} }

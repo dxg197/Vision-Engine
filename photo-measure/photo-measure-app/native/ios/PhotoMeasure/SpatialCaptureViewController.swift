@@ -1,8 +1,10 @@
 import ARKit
 import UIKit
 
-/// Reachable native 3D Scan screen. Saves a sampled capture folder for the
-/// companion reconstruction SDK; it does not claim to reconstruct on the phone.
+/// Reachable native 3D Scan screen. Saves a sampled capture folder, then
+/// reconstructs sparse 3D points on the phone with the shared Rust core
+/// (`reconstruction.json` is written into the folder before export). Results
+/// are unvalidated for real-device accuracy.
 final class SpatialCaptureViewController: UIViewController, ARSessionDelegate, UIDocumentPickerDelegate {
     private let scene = ARSCNView(frame: .zero)
     private let instructions = UILabel()
@@ -19,6 +21,7 @@ final class SpatialCaptureViewController: UIViewController, ARSessionDelegate, U
     private var ending = false
     private var completed = false
     private var trackingNormal = false
+    private var reconstruction: [String: Any]?
 
     init(completion: @escaping ([String: Any]) -> Void) {
         self.completion = completion
@@ -135,13 +138,29 @@ final class SpatialCaptureViewController: UIViewController, ARSessionDelegate, U
             switch result {
             case .failure(let error): self.deliver(["error": ["code": "capture_failed", "message": error.localizedDescription]])
             case .success(let directory):
-                self.status.text = "Choose a location to save the scan folder. Analyze it with the companion spatial reconstruction app."
-                let picker = UIDocumentPickerViewController(forExporting: [directory], asCopy: true)
-                picker.delegate = self
-                picker.shouldShowFileExtensions = true
-                self.present(picker, animated: true)
+                self.status.text = "Reconstructing on this phone…"
+                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                    let summary = PhotoMeasureCoreBridge.reconstruct(captureFolder: directory)
+                    DispatchQueue.main.async {
+                        guard let self, !self.completed else { return }
+                        self.reconstruction = summary
+                        self.status.text = Self.describe(summary) + " Choose a location to save the scan folder."
+                        let picker = UIDocumentPickerViewController(forExporting: [directory], asCopy: true)
+                        picker.delegate = self
+                        picker.shouldShowFileExtensions = true
+                        self.present(picker, animated: true)
+                    }
+                }
             }
         }
+    }
+
+    private static func describe(_ summary: [String: Any]) -> String {
+        if let error = summary["error"] as? String { return "On-phone reconstruction failed: \(error)." }
+        let points = summary["releasedPoints"] as? Int ?? 0
+        return (summary["status"] as? String) == "reconstructed"
+            ? "Reconstructed \(points) checked 3D points (unvalidated accuracy)."
+            : "Not enough 3D evidence; a retake is recommended."
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
@@ -150,7 +169,8 @@ final class SpatialCaptureViewController: UIViewController, ARSessionDelegate, U
         }
         deliver(["mode": "scan", "schemaVersion": "diamond-spatial-export/1", "exported": true,
                  "sessionId": recorder.sessionID, "frameCount": savedFrames,
-                 "filename": outputDirectory?.lastPathComponent ?? "DiamondScan", "accuracyValidated": false])
+                 "filename": outputDirectory?.lastPathComponent ?? "DiamondScan", "accuracyValidated": false,
+                 "reconstruction": reconstruction ?? NSNull()])
     }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
         deliver(["error": ["code": "export_cancelled", "message": "Scan folder export was cancelled. Start a new scan to try again."]])

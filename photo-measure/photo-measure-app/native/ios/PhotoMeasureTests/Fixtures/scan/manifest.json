@@ -1,0 +1,395 @@
+{
+ "schema_version": "diamond-spatial-capture/1",
+ "session_id": "fixture-baseline",
+ "pose_source": "arkit",
+ "units": "m",
+ "coordinate_convention": "opencv_camera_to_world",
+ "raster_orientation": "native_camera_pixels",
+ "accuracy_validated": false,
+ "frames": [
+  {
+   "file": "frame_0000.jpg",
+   "frame_index": 0,
+   "timestamp_s": 0.0,
+   "sha256": "97998d53452cc2b773ceb7ae531785c0c01777b032a7fda07809fdad62f18337",
+   "intrinsics": {
+    "fx": 600.0,
+    "fy": 600.0,
+    "cx": 320.0,
+    "cy": 213.0,
+    "width": 640,
+    "height": 426,
+    "distortion": []
+   },
+   "world_from_camera": [
+    [
+     0.9886848798389261,
+     -0.05267336696852689,
+     0.14045541922648347,
+     -0.22
+    ],
+    [
+     -0.0,
+     -0.9363235125008634,
+     -0.3511385480662087,
+     0.28
+    ],
+    [
+     0.15000736107900947,
+     0.3471653732016545,
+     -0.9257288994472773,
+     1.65
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tracking_state": "normal",
+   "orientation_normalized": true,
+   "source_width": 640,
+   "source_height": 426,
+   "crop_left": 0,
+   "crop_top": 0,
+   "display_rotation_degrees": 0
+  },
+  {
+   "file": "frame_0001.jpg",
+   "frame_index": 1,
+   "timestamp_s": 0.5,
+   "sha256": "702e733ad7bfcedb1f12ae4235ce0b54fc68197d7853aaf7202815847c2fd9ba",
+   "intrinsics": {
+    "fx": 600.0,
+    "fy": 600.0,
+    "cx": 320.0,
+    "cy": 213.0,
+    "width": 640,
+    "height": 426,
+    "distortion": []
+   },
+   "world_from_camera": [
+    [
+     0.9941787247146366,
+     -0.03801701531828539,
+     0.10081354011772423,
+     -0.15714285714285714
+    ],
+    [
+     -0.0,
+     -0.9356808852805624,
+     -0.35284739041203483,
+     0.28
+    ],
+    [
+     0.10774350711193106,
+     0.3507933686187243,
+     -0.9302340292680917,
+     1.65
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tracking_state": "normal",
+   "orientation_normalized": true,
+   "source_width": 640,
+   "source_height": 426,
+   "crop_left": 0,
+   "crop_top": 0,
+   "display_rotation_degrees": 0
+  },
+  {
+   "file": "frame_0002.jpg",
+   "frame_index": 2,
+   "timestamp_s": 1.0,
+   "sha256": "8515e9a8a2b94e8d5bff3763e4b15baa646b21da373fffdc78972c712ee6733d",
+   "intrinsics": {
+    "fx": 600.0,
+    "fy": 600.0,
+    "cx": 320.0,
+    "cy": 213.0,
+    "width": 640,
+    "height": 426,
+    "distortion": []
+   },
+   "world_from_camera": [
+    [
+     0.9978925793128576,
+     -0.02297024653530886,
+     0.06068581322219659,
+     -0.09428571428571428
+    ],
+    [
+     -0.0,
+     -0.9352452038861224,
+     -0.3540005771294802,
+     0.28
+    ],
+    [
+     0.06488759629029418,
+     0.35325454898997716,
+     -0.9332742487959022,
+     1.65
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tracking_state": "normal",
+   "orientation_normalized": true,
+   "source_width": 640,
+   "source_height": 426,
+   "crop_left": 0,
+   "crop_top": 0,
+   "display_rotation_degrees": 0
+  },
+  {
+   "file": "frame_0003.jpg",
+   "frame_index": 3,
+   "timestamp_s": 1.5,
+   "sha256": "f611906b3b8eba124463df4211e917e771bcd96415d3119be00bcd09f9af4150",
+   "intrinsics": {
+    "fx": 600.0,
+    "fy": 600.0,
+    "cx": 320.0,
+    "cy": 213.0,
+    "width": 640,
+    "height": 426,
+    "distortion": []
+   },
+   "world_from_camera": [
+    [
+     0.9997651825915532,
+     -0.007683704064962365,
+     0.020261795811829245,
+     -0.03142857142857142
+    ],
+    [
+     -0.0,
+     -0.9350251396804364,
+     -0.354581426707012,
+     0.28
+    ],
+    [
+     0.021669787208880947,
+     0.35449816481530927,
+     -0.9348055795003042,
+     1.65
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tracking_state": "normal",
+   "orientation_normalized": true,
+   "source_width": 640,
+   "source_height": 426,
+   "crop_left": 0,
+   "crop_top": 0,
+   "display_rotation_degrees": 0
+  },
+  {
+   "file": "frame_0004.jpg",
+   "frame_index": 4,
+   "timestamp_s": 2.0,
+   "sha256": "540b838ce5541551ce8245f126a5d410e3c29ec14b2785c25693eebcc537cb0b",
+   "intrinsics": {
+    "fx": 600.0,
+    "fy": 600.0,
+    "cx": 320.0,
+    "cy": 213.0,
+    "width": 640,
+    "height": 426,
+    "distortion": []
+   },
+   "world_from_camera": [
+    [
+     0.9997651825915532,
+     0.007683704064962373,
+     -0.020261795811829263,
+     0.031428571428571445
+    ],
+    [
+     0.0,
+     -0.9350251396804364,
+     -0.354581426707012,
+     0.28
+    ],
+    [
+     -0.021669787208880967,
+     0.35449816481530927,
+     -0.9348055795003042,
+     1.65
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tracking_state": "normal",
+   "orientation_normalized": true,
+   "source_width": 640,
+   "source_height": 426,
+   "crop_left": 0,
+   "crop_top": 0,
+   "display_rotation_degrees": 0
+  },
+  {
+   "file": "frame_0005.jpg",
+   "frame_index": 5,
+   "timestamp_s": 2.5,
+   "sha256": "4f26941afd7ae4c7c98d2c78f646628c58339670bb1dbfd30384dc6db80aefdf",
+   "intrinsics": {
+    "fx": 600.0,
+    "fy": 600.0,
+    "cx": 320.0,
+    "cy": 213.0,
+    "width": 640,
+    "height": 426,
+    "distortion": []
+   },
+   "world_from_camera": [
+    [
+     0.9978925793128576,
+     0.02297024653530886,
+     -0.06068581322219659,
+     0.09428571428571428
+    ],
+    [
+     0.0,
+     -0.9352452038861224,
+     -0.3540005771294802,
+     0.28
+    ],
+    [
+     -0.06488759629029418,
+     0.35325454898997716,
+     -0.9332742487959022,
+     1.65
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tracking_state": "normal",
+   "orientation_normalized": true,
+   "source_width": 640,
+   "source_height": 426,
+   "crop_left": 0,
+   "crop_top": 0,
+   "display_rotation_degrees": 0
+  },
+  {
+   "file": "frame_0006.jpg",
+   "frame_index": 6,
+   "timestamp_s": 3.0,
+   "sha256": "d3be4ca8997f1fbbdcb9a964f43342f91fca8253f4f355c76ce94af046cc1eb7",
+   "intrinsics": {
+    "fx": 600.0,
+    "fy": 600.0,
+    "cx": 320.0,
+    "cy": 213.0,
+    "width": 640,
+    "height": 426,
+    "distortion": []
+   },
+   "world_from_camera": [
+    [
+     0.9941787247146366,
+     0.0380170153182854,
+     -0.10081354011772424,
+     0.15714285714285717
+    ],
+    [
+     0.0,
+     -0.9356808852805624,
+     -0.35284739041203483,
+     0.28
+    ],
+    [
+     -0.10774350711193108,
+     0.3507933686187243,
+     -0.9302340292680917,
+     1.65
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tracking_state": "normal",
+   "orientation_normalized": true,
+   "source_width": 640,
+   "source_height": 426,
+   "crop_left": 0,
+   "crop_top": 0,
+   "display_rotation_degrees": 0
+  },
+  {
+   "file": "frame_0007.jpg",
+   "frame_index": 7,
+   "timestamp_s": 3.5,
+   "sha256": "5fb2db06a393fb38ddcccc3785f0a618adb9d9f8b80bf508b066457ac2b8caa5",
+   "intrinsics": {
+    "fx": 600.0,
+    "fy": 600.0,
+    "cx": 320.0,
+    "cy": 213.0,
+    "width": 640,
+    "height": 426,
+    "distortion": []
+   },
+   "world_from_camera": [
+    [
+     0.9886848798389261,
+     0.05267336696852689,
+     -0.14045541922648347,
+     0.22
+    ],
+    [
+     0.0,
+     -0.9363235125008634,
+     -0.3511385480662087,
+     0.28
+    ],
+    [
+     -0.15000736107900947,
+     0.3471653732016545,
+     -0.9257288994472773,
+     1.65
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "tracking_state": "normal",
+   "orientation_normalized": true,
+   "source_width": 640,
+   "source_height": 426,
+   "crop_left": 0,
+   "crop_top": 0,
+   "display_rotation_degrees": 0
+  }
+ ]
+}

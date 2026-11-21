@@ -7,7 +7,7 @@ These projects host the shared browser interface and add real native AR capture.
 - iOS: Swift/UIKit shell with WKWebView, native photo/file selection, camera permission, ARKit/SceneKit camera view, detected-plane raycasts, anchor markers, undo, finish, cancellation, interruption handling, and native share-sheet export.
 - Android: Kotlin shell with an isolated local WebViewAssetLoader origin, system file/photo picker, native save dialog, ARCore installation/camera permission handling, GLSurfaceView camera background renderer, detected-plane hit tests, numbered markers, undo, finish, cancellation, and interruption handling.
 - Both: distance, box, and room capture with a common versioned JSON result. Computation of length, box dimensions, floor area, and perimeter belongs to the shared web core.
-- Both: a reachable **3D scan** tab starts a sampled moving-camera capture, outlines the recorded crop, and exports its images, camera intrinsics and metric camera poses as a folder. Reconstruction runs in the companion spatial inspection SDK; the native shell does not yet run that Python pipeline on the phone.
+- Both: a reachable **3D scan** tab starts a sampled moving-camera capture, outlines the recorded crop, and exports its images, camera intrinsics and metric camera poses as a folder. Android runs a sparse reconstruction on the phone with the Rust photo-measure-core and adds `reconstruction.json` to the folder (see below); the companion spatial inspection SDK remains the full review path.
 - Photos, dimensions, and native capture payloads are not uploaded by this source. No cloud anchors, geospatial APIs, ads, analytics SDKs, or LLM are used. Android Google Play Services for AR installation and platform/vendor services are outside this application's measurement data path.
 
 The Distance, Box and Room implementations use detected planes. The 3D scan implementation records RGB views and AR camera motion for subsequent triangulation. LiDAR/depth-point sampling, a complete surface mesh, automatic room reconstruction on the phone, image segmentation, and automatic edge selection are not implemented in the native shell.
@@ -83,6 +83,41 @@ Errors have the shape `{"error":{"code":"camera_denied","message":"..."}}`. Code
 The native shell opens on **3D scan** by default, with other measurement modes still accessible. Tap **Open 3D scan**, wait for normal tracking, then tap **Start scan**. The camera is opened only after that explicit launch action. Keep the objects still and move the phone around them. The recorder accepts up to 30 views over 15 seconds. Tap **Finish and save** to export a folder; its files are `manifest.json` and `frame_0000.jpg` entries. The complete folder is needed for reconstruction. iOS uses a document-picker folder export, while Android creates a subfolder inside a user-selected document tree.
 
 The manifest schema is `diamond-spatial-capture/1`. Each view has its own intrinsics, exact byte hash, timestamp and OpenCV camera-to-world matrix. The saved pixel crop is at most 1280 by 1280 and is unrotated relative to the physical camera image. Export returns a separate UI confirmation with `schemaVersion="diamond-spatial-export/1"`, `mode="scan"`, `exported=true`, `frameCount`, `sessionId`, `filename`, and `accuracyValidated=false`. This confirmation is not a measurement or reconstruction result.
+
+### On-phone reconstruction (`reconstruction` field)
+
+After the capture folder is finalized (manifest written) and before the folder is exported, the shell runs photo-measure-core (`core/include/photo_measure_core.h`, `pm_reconstruct`) on a background thread, showing "Reconstructing on this phone…". The request is the `manifest.json` text itself; pixels are each frame JPEG decoded to tightly packed RGB8 at exactly the manifest intrinsics width × height, in manifest `frames` order. When the core returns `{"ok": report}`, the `diamond-spatial/1` report is written as `reconstruction.json` in the capture folder and exported with it (export inventory = frames + `manifest.json` + optional `reconstruction.json`). The folder is exported whether or not reconstruction succeeds.
+
+The scan confirmation delivered through `window.PhotoMeasureBridge.receive(payload)` then carries a `reconstruction` key. Both shells send exactly these keys:
+
+```json
+{
+  "status": "reconstructed",
+  "releasedPoints": 412,
+  "withheldPoints": 37,
+  "measurementEligible": true,
+  "failureReasons": [],
+  "guidance": "Review visible surface coverage and capture another view for any unobserved feature.",
+  "poseRefinementAccepted": true,
+  "scaleCheck": null,
+  "engine": "photo-measure-core/0.1.0",
+  "seconds": 6.4
+}
+```
+
+| Key | Source in the report |
+| --- | --- |
+| `status` | `status` (`reconstructed` or `retake`) |
+| `releasedPoints` / `withheldPoints` | length of `points` / `withheld_points` |
+| `measurementEligible` | `quality.measurement_eligible` |
+| `failureReasons` | `quality.failure_reasons` (string codes) |
+| `guidance` | `quality.guidance` |
+| `poseRefinementAccepted` | `quality.pose_refinement.accepted` |
+| `scaleCheck` | `null` when `quality.scale_check` is absent or its verdict is `not_requested`; otherwise `{"verdict", "reason", "verifiedWithin"}` from `verdict`, `reason`, `verified_within` (number or `null`) |
+| `engine` | `engine` |
+| `seconds` | wall-clock seconds of the core call, one decimal |
+
+If the core returns `{"error": message}`, or decoding/the library fails, the value is `{"error": "<message>"}` and no `reconstruction.json` is written. The web UI renders a panel in the 3D scan result whenever `payload.reconstruction` is present. The numbers are internal consistency checks; the UI labels them "unvalidated for real-device accuracy" and must not describe them as verified.
 
 The companion `photo-measure-vision-integration/docs/SPATIAL_MOBILE.md` contains the manifest, pose conversion, SDK import call and Diamond host integration details. Native source is wired into the companion application, but native builds, export-provider behavior and physical accuracy still need device testing.
 

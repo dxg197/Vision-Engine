@@ -6,7 +6,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.2.0"
+    MARKETING_VERSION: "0.3.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Automatic
@@ -32,14 +32,37 @@ targets:
         INFOPLIST_FILE: PhotoMeasure/Info.plist
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
+      # Shared Rust core: build with photo-measure/core/scripts/build_mobile.sh ios
+      - framework: ../../../core/dist/PhotoMeasureCore.xcframework
+        embed: false
       - sdk: ARKit.framework
       - sdk: SceneKit.framework
       - sdk: WebKit.framework
       - sdk: AVFoundation.framework
+  PhotoMeasureTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: PhotoMeasureTests
+        excludes:
+          - Fixtures
+      - path: PhotoMeasureTests/Fixtures/scan
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: PhotoMeasure
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.generativegeniuses.photomeasure.tests
 schemes:
   PhotoMeasure:
     build:
       targets:
         PhotoMeasure: all
+        PhotoMeasureTests: [test]
+    test:
+      targets:
+        - PhotoMeasureTests
     run:
       config: Debug

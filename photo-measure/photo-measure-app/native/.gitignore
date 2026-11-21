@@ -7,3 +7,4 @@ android/**/build/
 *.jks
 *.keystore
 *.mobileprovision
+android/**/.cxx/
