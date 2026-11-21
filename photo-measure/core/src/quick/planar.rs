@@ -386,6 +386,7 @@ fn propagate(
     points: &[Point2],
     mapped: &[Point2],
     sigma: f64,
+    corner_sigma: f64,
     value: fn(&[Point2]) -> QuickResult<f64>,
     nominal: f64,
 ) -> Option<f64> {
@@ -404,9 +405,9 @@ fn propagate(
                 for sign in [-1.0, 1.0] {
                     let mut corners: Vec<Point2> = calibration.corners.clone();
                     if axis == 0 {
-                        corners[i].x += sign * sigma;
+                        corners[i].x += sign * corner_sigma;
                     } else {
-                        corners[i].y += sign * sigma;
+                        corners[i].y += sign * corner_sigma;
                     }
                     let shifted = calibrate_rectangle(&corners, calibration.width, calibration.height)?;
                     let pts = points.iter().map(|p| map_point(&shifted, *p)).collect::<QuickResult<Vec<_>>>()?;
@@ -455,7 +456,7 @@ fn segment_length(pts: &[Point2]) -> QuickResult<f64> {
 /// (`measure`), with the default tap uncertainty of
 /// [`DEFAULT_TAP_SIGMA_PX`] pixels.
 pub fn measure(calibration: &Calibration, a: Point2, b: Point2) -> QuickResult<PlanarMeasurement> {
-    measure_impl(calibration, a, b, true, None)
+    measure_impl(calibration, a, b, true, None, None)
 }
 
 /// [`measure`] with an explicit tap uncertainty in pixels
@@ -466,7 +467,7 @@ pub fn measure_with_sigma(
     b: Point2,
     sigma_px: f64,
 ) -> QuickResult<PlanarMeasurement> {
-    measure_impl(calibration, a, b, true, Some(sigma_px))
+    measure_impl(calibration, a, b, true, Some(sigma_px), None)
 }
 
 /// `corners_readable` is false when a JSON calibration had a `null` corner,
@@ -477,6 +478,7 @@ pub(crate) fn measure_impl(
     b: Point2,
     corners_readable: bool,
     sigma_px: Option<f64>,
+    corner_sigma_px: Option<f64>,
 ) -> QuickResult<PlanarMeasurement> {
     let first = map_point(calibration, a)?;
     let second = map_point(calibration, b)?;
@@ -494,7 +496,9 @@ pub(crate) fn measure_impl(
     let extrapolated =
         !inside_convex_quad(&calibration.corners, a) || !inside_convex_quad(&calibration.corners, b);
     let sigma = tap_sigma(sigma_px)?;
-    let uncertainty = propagate(calibration, &[a, b], &[first, second], sigma, segment_length, length);
+    // Reference corners found by the detector are more precise than taps.
+    let corner_sigma = match corner_sigma_px { None => sigma, Some(_) => tap_sigma(corner_sigma_px)? };
+    let uncertainty = propagate(calibration, &[a, b], &[first, second], sigma, corner_sigma, segment_length, length);
     let (uncertainty, low, high) = interval(length, uncertainty);
     Ok(PlanarMeasurement { length, extrapolated, uncertainty, low, high })
 }
@@ -503,7 +507,7 @@ pub(crate) fn measure_impl(
 /// same extrapolation flag and tap-error interval as [`measure`]. `sigma_px`
 /// `None` uses [`DEFAULT_TAP_SIGMA_PX`].
 pub fn measure_area(calibration: &Calibration, points: &[Point2], sigma_px: Option<f64>) -> QuickResult<PlanarArea> {
-    measure_area_impl(calibration, points, true, sigma_px)
+    measure_area_impl(calibration, points, true, sigma_px, None)
 }
 
 pub(crate) fn measure_area_impl(
@@ -511,6 +515,7 @@ pub(crate) fn measure_area_impl(
     points: &[Point2],
     corners_readable: bool,
     sigma_px: Option<f64>,
+    corner_sigma_px: Option<f64>,
 ) -> QuickResult<PlanarArea> {
     let pts = points.iter().map(|p| point(*p)).collect::<QuickResult<Vec<_>>>()?;
     let mapped = pts.iter().map(|p| map_point(calibration, *p)).collect::<QuickResult<Vec<_>>>()?;
@@ -519,12 +524,13 @@ pub(crate) fn measure_area_impl(
     }
     let area = polygon_area(&mapped)?;
     let sigma = tap_sigma(sigma_px)?;
+    let corner_sigma = match corner_sigma_px { None => sigma, Some(_) => tap_sigma(corner_sigma_px)? };
     if !corners_readable {
         // The JavaScript throws a TypeError reading the null corner here.
         return Err(QuickError::new(MSG_REFERENCE));
     }
     let extrapolated = pts.iter().any(|p| !inside_convex_quad(&calibration.corners, *p));
-    let uncertainty = propagate(calibration, &pts, &mapped, sigma, shoelace_area, area);
+    let uncertainty = propagate(calibration, &pts, &mapped, sigma, corner_sigma, shoelace_area, area);
     let (uncertainty, low, high) = interval(area, uncertainty);
     Ok(PlanarArea { area, extrapolated, uncertainty, low, high })
 }

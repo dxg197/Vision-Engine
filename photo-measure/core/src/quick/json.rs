@@ -108,6 +108,12 @@ fn sigma_option(options: Option<&Value>) -> Option<f64> {
     options.and_then(Value::as_object).and_then(|o| o.get("sigmaPx")).map(|v| num(Some(v)))
 }
 
+/// The `cornerSigmaPx` option (reference-corner uncertainty), read like `sigmaPx`;
+/// absent means the same as `sigmaPx`.
+fn corner_sigma_option(options: Option<&Value>) -> Option<f64> {
+    options.and_then(Value::as_object).and_then(|o| o.get("cornerSigmaPx")).map(|v| num(Some(v)))
+}
+
 /// `PhotoGeometry.measure(calibration, a, b, options)`.
 pub fn measure_with_options(
     calibration: &Value,
@@ -116,7 +122,7 @@ pub fn measure_with_options(
     options: Option<&Value>,
 ) -> QuickResult<PlanarMeasurement> {
     let (calibration, readable) = calibration_value(calibration);
-    planar::measure_impl(&calibration, planar_point(a), planar_point(b), readable, sigma_option(options))
+    planar::measure_impl(&calibration, planar_point(a), planar_point(b), readable, sigma_option(options), corner_sigma_option(options))
 }
 
 /// `PhotoGeometry.measureArea(calibration, points, options)`.
@@ -125,7 +131,7 @@ pub fn measure_area(calibration: &Value, points: &Value, options: Option<&Value>
         return fail("Provide the polygon points in order.");
     };
     let (calibration, readable) = calibration_value(calibration);
-    planar::measure_area_impl(&calibration, &points, readable, sigma_option(options))
+    planar::measure_area_impl(&calibration, &points, readable, sigma_option(options), corner_sigma_option(options))
 }
 
 /// `PhotoGeometry.polygonArea(points)`.
@@ -218,3 +224,28 @@ pub fn room_from_points(points: &Value, options: Option<&Value>) -> QuickResult<
     });
     measurement::room_from_points_raw(points.as_deref(), level, height)
 }
+
+#[cfg(test)]
+mod corner_sigma_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Same numbers as photo-measure-app/tests/corner-sigma.test.cjs (JS reference).
+    #[test]
+    fn corner_sigma_matches_js() {
+        let paper = json!([{"x": 1905, "y": 1417.5}, {"x": 2177.5, "y": 1405}, {"x": 2195, "y": 1747.5}, {"x": 1922.5, "y": 1757.5}]);
+        let cal = serde_json::to_value(calibrate_rectangle(&paper, &json!(8.5 * 0.0254), &json!(11.0 * 0.0254)).unwrap()).unwrap();
+        let (a, b) = (json!({"x": 105, "y": 710}), json!({"x": 1057.5, "y": 685}));
+        let base = measure_with_options(&cal, &a, &b, None).unwrap();
+        let same = measure_with_options(&cal, &a, &b, Some(&json!({"sigmaPx": 1.5, "cornerSigmaPx": 1.5}))).unwrap();
+        let tight = measure_with_options(&cal, &a, &b, Some(&json!({"cornerSigmaPx": 0.6}))).unwrap();
+        assert_eq!(same.uncertainty, base.uncertainty);
+        assert_eq!(tight.length, base.length);
+        assert_eq!(tight.uncertainty, Some(0.033837561812326847));
+        assert!(measure_with_options(&cal, &a, &b, Some(&json!({"cornerSigmaPx": -1}))).is_err());
+        let pts = json!([{"x": 105, "y": 710}, {"x": 1057.5, "y": 685}, {"x": 1075, "y": 1310}, {"x": 137.5, "y": 1310}]);
+        let area = measure_area(&cal, &pts, Some(&json!({"cornerSigmaPx": 0.6}))).unwrap();
+        assert_eq!(area.uncertainty, Some(0.026840225153444426));
+    }
+}
+

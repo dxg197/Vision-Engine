@@ -181,7 +181,7 @@
     }
   }
 
-  function analyseComponent(comp, labels, sw, sh, L, opts, imageArea) {
+  function analyseComponent(comp, labels, sw, sh, L, opts, imageArea, polarity = 1) {
     const { label, x0, x1, y0, y1 } = comp;
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
     // Fill holes (printed text, glare spots): flood the bbox from its border through non-component pixels.
@@ -236,7 +236,7 @@
       const diffs = [];
       for (let s = 1; s < 20; s++) {
         const t = 0.1 + 0.8 * s / 20, px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
-        diffs.push(bilinear(L, sw, sh, px + 2.5 * nx, py + 2.5 * ny) - bilinear(L, sw, sh, px - 2.5 * nx, py - 2.5 * ny));
+        diffs.push(polarity * (bilinear(L, sw, sh, px + 2.5 * nx, py + 2.5 * ny) - bilinear(L, sw, sh, px - 2.5 * nx, py - 2.5 * ny)));
       }
       diffs.sort((u, v) => u - v);
       contrasts.push(diffs[diffs.length >> 1]);
@@ -330,7 +330,7 @@
     if (Math.abs(det) < 1e-9) return null;
     return { x: (l1.c * l2.ny - l1.ny * l2.c) / det, y: (l1.nx * l2.c - l1.c * l2.nx) / det };
   }
-  function refineEdge(sample, a, b, radius, W, H) {
+  function refineEdge(sample, a, b, radius, W, H, polarity = 1) {
     const len = dist(a, b);
     const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, nx = -dy, ny = dx;
     const count = Math.max(12, Math.min(160, Math.round(len / 4)));
@@ -345,7 +345,7 @@
         const o = k * step;
         let v = 0;
         for (const tt of [-1, 0, 1]) v += sample(px + nx * o + dx * tt, py + ny * o + dy * tt);
-        profile[k + ns] = v / 3;
+        profile[k + ns] = polarity * v / 3;
       }
       let bestK = -1, best = -Infinity;
       for (let k = 2; k <= 2 * ns - 2; k++) {
@@ -377,10 +377,10 @@
     const strengths = pts.map(p => p.strength).sort((u, v) => u - v);
     return { line, inlierFraction: pts.length / count, rms: Math.sqrt(ss / pts.length), strength: strengths[strengths.length >> 1] };
   }
-  function refineQuad(sample, quad, radius, W, H) {
+  function refineQuad(sample, quad, radius, W, H, polarity = 1) {
     const edges = [];
     for (let i = 0; i < 4; i++) {
-      const e = refineEdge(sample, quad[i], quad[(i + 1) % 4], radius, W, H);
+      const e = refineEdge(sample, quad[i], quad[(i + 1) % 4], radius, W, H, polarity);
       if (!e) return null;
       edges.push(e);
     }
@@ -404,33 +404,124 @@
     const sample = makeSampler(data, W, H);
     for (const cand of candidates) {
       if (cand.score < opts.minScore) break;
+      const found = refineCandidate(cand, k, sample, W, H, opts, 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  function refineCandidate(cand, k, sample, W, H, opts, polarity) {
       let quad = cand.quad.map(p => ({ x: p.x * k, y: p.y * k }));
       if (!opts.refine) return finish(quad, cand.score, cand.aspect);
       const coarse = quad;
-      const r1 = refineQuad(sample, quad, Math.max(4, 2 * k + 3), W, H);
-      if (!r1) continue;
-      const r2 = refineQuad(sample, r1.corners, 3, W, H);
-      if (!r2) continue;
+      const r1 = refineQuad(sample, quad, Math.max(4, 2 * k + 3), W, H, polarity);
+      if (!r1) return null;
+      const r2 = refineQuad(sample, r1.corners, 3, W, H, polarity);
+      if (!r2) return null;
       quad = r2.corners;
       // Validate: straight, consistent edges, close to the coarse shape.
       const shift = Math.max(...quad.map((p, i) => dist(p, coarse[i])));
       const ok = r2.edges.every(e => e.inlierFraction >= 0.5 && e.rms <= 1.5)
         && shift <= Math.max(6, 3 * k) && cornerAnglesOk(quad, 35)
         && quad.every(p => p.x >= 0 && p.y >= 0 && p.x <= W && p.y <= H);
-      if (!ok) continue;
+      if (!ok) return null;
       const aspect = aspectOf(quad);
-      if (aspect < opts.minAspect || aspect > opts.maxAspect) continue;
+      if (aspect < opts.minAspect || aspect > opts.maxAspect) return null;
       const inlier = Math.min(...r2.edges.map(e => e.inlierFraction));
       const straight = Math.max(...r2.edges.map(e => e.rms));
       const score = cand.score * Math.min(1, inlier / 0.8) * (straight <= 0.6 ? 1 : 1 - 0.4 * (straight - 0.6) / 0.9);
-      if (score < opts.minScore) continue;
+      if (score < opts.minScore) return null;
       return finish(quad, score, aspect);
+  }
+
+  /**
+   * Find the rectangle the user tapped. Grows a region of similar colour outward from
+   * the tap at increasing tolerances (stopping when it leaks to the photo border), keeps
+   * the most rectangle-like region, and refines its edges at full resolution. Works for
+   * a bright sheet on a light wall and for a dark screen (either contrast polarity).
+   * Returns null rather than a rectangle that does not contain the tap.
+   */
+  function detectPaperAt(image, point, options) {
+    if (!image || !image.data || !Number.isInteger(image.width) || !Number.isInteger(image.height)) throw new Error('detectPaperAt needs {data, width, height}.');
+    const W = image.width, H = image.height;
+    if (W < 16 || H < 16 || image.data.length < W * H * 4) throw new Error('Image data does not match its dimensions.');
+    if (!point || !(point.x >= 0 && point.x <= W && point.y >= 0 && point.y <= H)) throw new Error('The tap must be inside the photo.');
+    // Try a few working sizes and colour weightings; keep the cleanest outline.
+    let best = null;
+    for (const maxSide of [800, 560, 1120]) {
+      for (const chromaWeight of [2, 4, 1]) {
+        const opts = Object.assign({}, DEFAULTS, { maxSide, minEdgeContrast: 3, minScore: 0.08, chromaWeight }, options || {});
+        const found = detectAtOnce(image, point, opts);
+        if (found && (!best || found.score > best.score)) best = found;
+      }
+      if (best && best.score >= 0.3) break;   // clean enough; skip the slower sizes
     }
-    return null;
+    return best;
+  }
+  function detectAtOnce(image, point, opts) {
+    const W = image.width, H = image.height, data = image.data;
+    const k = Math.max(1, Math.ceil(Math.max(W, H) / opts.maxSide));
+    const { L, C, sw, sh } = downscale(data, W, H, k);
+    const n = sw * sh, sx = Math.min(sw - 1, Math.floor(point.x / k)), sy = Math.min(sh - 1, Math.floor(point.y / k));
+    const around = [], aroundC = [];
+    for (let y = Math.max(0, sy - 2); y <= Math.min(sh - 1, sy + 2); y++) for (let x = Math.max(0, sx - 2); x <= Math.min(sw - 1, sx + 2); x++) { around.push(L[y * sw + x]); aroundC.push(C[y * sw + x]); }
+    const Ls = percentile(around, 0.5), Cs = percentile(aroundC, 0.5);
+    // Similarity to the tapped colour: a white sheet on a cream wall differs mostly in
+    // colour (chroma), not brightness, so chroma counts double.
+    const sim = (l, c) => Math.max(0, 255 - Math.abs(l - Ls) - opts.chromaWeight * Math.abs(c - Cs));
+    const S = new Float32Array(n);
+    for (let i = 0; i < n; i++) S[i] = sim(L[i], C[i]);
+    const labels = new Int32Array(n), stack = new Int32Array(n), maxArea = opts.maxAreaFraction * n;
+    const results = [];
+    let label = 0;
+    for (const tol of [6, 9, 13, 18, 24, 32, 42, 55]) {
+      label++;
+      let top = 0, count = 0, leaked = false, x0 = sx, x1 = sx, y0 = sy, y1 = sy;
+      stack[top++] = sy * sw + sx; labels[sy * sw + sx] = label;
+      while (top) {
+        const p = stack[--top], y = (p / sw) | 0, x = p - y * sw;
+        count++;
+        if (x === 0 || y === 0 || x === sw - 1 || y === sh - 1 || count > maxArea) { leaked = true; break; }
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const q of [p - 1, p + 1, p - sw, p + sw]) {
+          if (labels[q] !== label && S[q] >= 255 - tol) { labels[q] = label; stack[top++] = q; }
+        }
+      }
+      if (leaked) break;   // larger tolerances only leak further
+      if (count < Math.max(30, opts.minAreaFraction * n)) continue;
+      const a = analyseComponent({ label, x0, x1, y0, y1 }, labels, sw, sh, S, opts, n, 1);
+      if (a) results.push({ ...a, tol });
+    }
+    if (!results.length) return null;
+    const lum = i => 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    const chroma = i => { const r = data[i], g = data[i + 1], b = data[i + 2]; return Math.max(r, g, b) - Math.min(r, g, b); };
+    const at = i => sim(lum(i), chroma(i));
+    const sample = (x, y) => {
+      let fx = x - 0.5, fy = y - 0.5;
+      if (fx < 0) fx = 0; else if (fx > W - 1.001) fx = W - 1.001;
+      if (fy < 0) fy = 0; else if (fy > H - 1.001) fy = H - 1.001;
+      const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, i = (y0 * W + x0) * 4, j = i + W * 4;
+      return (at(i) * (1 - ax) + at(i + 4) * ax) * (1 - ay) + (at(j) * (1 - ax) + at(j + 4) * ax) * ay;
+    };
+    // Refine every region and keep the cleanest result (the score includes edge
+    // straightness and inlier share), so one edge caught on wall texture loses.
+    let bestFound = null;
+    for (const cand of results) {
+      const found = refineCandidate(cand, k, sample, W, H, opts, 1);
+      if (found && insideQuad(found.corners, point) && (!bestFound || found.score > bestFound.score)) bestFound = found;
+    }
+    return bestFound && { ...bestFound, method: 'tap' };
+  }
+  function insideQuad(q, p) {
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4], c = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+      if (c !== 0) { if (sign && Math.sign(c) !== sign) return false; sign = Math.sign(c); }
+    }
+    return true;
   }
   function finish(quad, score, aspect) {
     return { corners: orderCorners(quad).map(p => ({ x: p.x, y: p.y })), score: Math.round(score * 1000) / 1000, aspect: Math.round(aspect * 10000) / 10000 };
   }
 
-  return { detectPaper, orderCorners, DEFAULTS };
+  return { detectPaper, detectPaperAt, orderCorners, DEFAULTS };
 }));

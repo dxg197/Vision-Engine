@@ -262,13 +262,19 @@
     }
     return sigma;
   }
+  // Reference corners found by the detector are more precise than taps;
+  // `options.cornerSigmaPx` (absent = the same as sigmaPx) sets their uncertainty.
+  function cornerSigma(options, sigma) {
+    if (options === undefined || options === null || options.cornerSigmaPx === undefined) return sigma;
+    return tapSigma({ sigmaPx: options.cornerSigmaPx });
+  }
 
   // First-order propagation of tap error. Each image coordinate (the four
   // reference corners, then each measured point) is shifted by -sigma and
   // +sigma on its own; the larger change of the result per coordinate is
   // combined in quadrature. Returns null when a shifted input can no longer be
   // calibrated or measured: the result is then not bounded at all.
-  function propagate(calibration, points, mapped, sigma, value, nominal) {
+  function propagate(calibration, points, mapped, sigma, value, nominal, cornerSigma = sigma) {
     const deviations = [];
     const shiftedValue = (pts) => {
       const v = value(pts);
@@ -281,7 +287,7 @@
           let worst = 0;
           for (const sign of [-1, 1]) {
             const corners = calibration.corners.map(c => ({ x: c.x, y: c.y }));
-            corners[i][axis] += sign * sigma;
+            corners[i][axis] += sign * cornerSigma;
             const shifted = calibrateRectangle(corners, calibration.width, calibration.height);
             worst = Math.max(worst, shiftedValue(points.map(p => mapPoint(shifted, p))));
           }
@@ -331,7 +337,7 @@
     const extrapolated = !insideConvexQuad(calibration.corners, a) || !insideConvexQuad(calibration.corners, b);
     const sigma = tapSigma(options);
     const points = [point(a), point(b)];
-    const uncertainty = propagate(calibration, points, [first, second], sigma, segmentLength, length);
+    const uncertainty = propagate(calibration, points, [first, second], sigma, segmentLength, length, cornerSigma(options, sigma));
     return withInterval({ length, extrapolated }, length, uncertainty);
   }
 
@@ -347,7 +353,7 @@
     const area = polygonArea(mapped);
     const sigma = tapSigma(options);
     const extrapolated = pts.some(p => !insideConvexQuad(calibration.corners, p));
-    const uncertainty = propagate(calibration, pts, mapped, sigma, shoelaceArea, area);
+    const uncertainty = propagate(calibration, pts, mapped, sigma, shoelaceArea, area, cornerSigma(options, sigma));
     return withInterval({ area, extrapolated }, area, uncertainty);
   }
 
