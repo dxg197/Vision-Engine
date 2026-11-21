@@ -34,6 +34,8 @@ import os
 NOISE = os.environ.get("PM_NOISE", "jitter")
 POSE_NOISE_M, POSE_NOISE_DEG = {"jitter": (0.005, 0.3), "drift": (0.003, 0.15)}[NOISE]
 RUST_OPTIONS = json.loads(os.environ.get("PM_RUST_OPTIONS", "null"))
+# PM_SKIP_PYTHON=1: run only the Rust core (the Python columns repeat the Rust result's status only).
+SKIP_PYTHON = os.environ.get("PM_SKIP_PYTHON") == "1"
 
 
 def rotation_noise(rng, sigma_deg):
@@ -81,7 +83,8 @@ def score(report, case, truth_frames):
             "worst_surface_mm": float(1000 * surface.max()) if len(surface) else None,
             "object_median_mm": None if depth["median"] is None else 1000 * depth["median"],
             "object_max_mm": None if depth["maximum"] is None else 1000 * depth["maximum"],
-            "span_error_max": max(spans) if spans else None}
+            "span_error_max": max(spans) if spans else None,
+            "refinement": report.get("quality", {}).get("pose_refinement")}
 
 
 def main(binary, out_dir, cases):
@@ -114,15 +117,20 @@ def main(binary, out_dir, cases):
                    "world_from_camera": poses[m["frame_index"]].tolist(), "pose_units": "m",
                    "world_id": f"virtual:{name}", "tracking_state": "normal"} for m in frames_meta]
         started = time.monotonic()
-        python = reconstruct_frames(frames, pose_source="native")
+        python = None if SKIP_PYTHON else reconstruct_frames(frames, pose_source="native")
         python_s = time.monotonic() - started
         (target / "rust_report.json").write_text(json.dumps(rust))
-        (target / "python_report.json").write_text(json.dumps(python, default=float))
+        if python is not None:
+            (target / "python_report.json").write_text(json.dumps(python, default=float))
+        else:
+            python = {"status": "skipped", "points": []}
         _, truth_frames = load_truth(case)
         if case.name in ("pure_rotation", "missing_reference"):
-            rows.append((name, {"status": rust["status"]}, {"status": python["status"]}, rust_s, python_s))
+            rows.append((name, {"status": rust["status"], "refinement": rust.get("quality", {}).get("pose_refinement")},
+                         {"status": python["status"]}, rust_s, python_s))
             continue
-        rows.append((name, score(rust, case, truth_frames), score(python, case, truth_frames), rust_s, python_s))
+        rows.append((name, score(rust, case, truth_frames),
+                     {"status": "skipped"} if SKIP_PYTHON else score(python, case, truth_frames), rust_s, python_s))
     fmt = lambda v, f: "-" if v is None else format(v, f)
     print(f"Native-pose path, AR stand-in = true pose + {NOISE} noise ({POSE_NOISE_M*1000:.0f} mm, {POSE_NOISE_DEG} deg); rust options {RUST_OPTIONS}\n")
     print(f"{'case':34s} {'impl':6s} {'status':13s} {'rel/wh':>9s} {'off>50mm':>8s} {'worst':>6s} {'obj med':>7s} {'obj max':>7s} {'span':>6s} {'secs':>5s}")
