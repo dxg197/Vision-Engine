@@ -77,6 +77,87 @@ size_outlier scenes, 24 in total.
 - **S4:** every missing_reference case is `not_checked`.
 - **S5:** at 1.00, the median |ratio − 1| across checked cases is at most 0.75%.
 
-## Result
+## Result v1 (run 2026-11-21; `runs/photo-measure/scale-heldout/score.txt`)
+
+**FAILED.** Four of five criteria were missed.
+
+| Criterion | Outcome |
+|---|---|
+| S1 no false alarm at 1.00 | **FAIL**: 5 of 21 checked cases flagged at the true scale |
+| S2 all checked cases flagged at ±5% | **FAIL**: 2 cases missed |
+| S3 check runs in ≥ 90% of marker cases | **FAIL**: 21 of 24 |
+| S4 missing_reference never checked | PASS |
+| S5 median ratio error ≤ 0.75% | **FAIL**: 1.31%, max 4.6% |
+
+### Post-hoc (not pre-registered)
+
+**The marker detector is not the cause.** With the true poses, the Rust
+corners give a ratio within 0.25% of the truth in every case.
+
+**The error comes from the AR pose noise.** With 5 mm and 0.3° per frame, a
+0.45 m sweep and the marker about 1.7 m away, ratio errors reach ±4%. The
+refined poses do no better.
+
+**A leave-one-view-out spread underestimates the error** (RMS z = 4.5).
+Refinement makes the poses agree with each other. Their common scale stays
+where the AR prior puts it, so dropping one view changes little.
+
+**Theory predicts the error.** The common-scale uncertainty is about
+σ_center / √(Σ|Cᵢ − C̄|²), roughly 1.4% at 5 mm, against 1.9% RMS observed.
+
+**Conclusion:** at this sweep length, a fixed 2% tolerance is below the noise
+floor.
+
+## v2 rule (pre-registered 2026-11-21, before rendering its held-out scenes)
+
+**The rule:**
+
+- σ_ratio = √(σ_prior² + σ_jackknife²), where:
+  - σ_prior = 0.01 m / √(Σ|Cᵢ − C̄|²), using the refinement prior;
+  - σ_jackknife is the leave-one-view-out spread.
+- `verified_within` = max(2%, 3σ_ratio).
+- If `verified_within` exceeds 10%, the verdict is `not_checked`, reason
+  `camera_sweep_too_short_for_scale_check`.
+- Otherwise the verdict is `inconsistent` when |ratio − 1| > `verified_within`.
+
+The report states `verified_within`, so the app can say "scale verified to
+±x%".
+
+**Development results on seed 20261120 (jitter):**
+
+- At 1.00: all 4 marker scenes consistent, with `verified_within` 7.3–8.1%.
+- At 1.15 and at 0.85: all 4 flagged at each scale.
+
+**Frozen code (SHA-256):**
+
+- `core/src/marker.rs` `7831077115c357bf448f58b76818710deda76fccf1770329a0dbf94e29fc5955`
+- `core/src/scale.rs` `f91885d5eec6bc1c2d0ff8deee1026187efabe53117a0423e7e1aa98904c2b57`
+- `core/src/reconstruct.rs` `8f52562e06aca55bc6f134d05e7fe0f568df26222dde5fb1f946aeabbbbb872e`
+- `core/src/refine.rs` `a4845db449594735a1c0a06585af8feef1f5dbba6d304c1c415a4c48f4bfc566`
+- `scripts/compare_rust_native.py` `c7ddcba20bb5359b769d1814889da1c7a51af0c56d35040d816b24d477d20053`
+- `scripts/score_scale_heldout_v2.py` `d839a1746bea38461c87a5a0e8cff0c66935306deea60b4789c2845df21c8bf7`
+
+**Held-out set:**
+
+- Seeds 707, 808 and 909 (never rendered); line and handheld paths; the six
+  default scenarios. That is 36 cases.
+- Jitter noise at AR scale 1.00, 1.05, 0.95, 1.15 and 0.85.
+- Drift noise at 1.00.
+- `PM_REFERENCE=1` and default options for every run.
+
+**Criteria (all must hold; marker cases are baseline, blur_noise, low_texture
+and size_outlier, 24 in total):**
+
+- **T1:** no `inconsistent` verdict at 1.00, under jitter or drift.
+- **T2:** at 1.15 and 0.85, every checked marker case is `inconsistent`.
+- **T3:** at 1.00, 1.05 and 0.95, |ratio / true scale − 1| ≤ `verified_within`
+  in at least 95% of checked runs.
+- **T4:** every missing_reference case is `not_checked`.
+- **T5:** at 1.00 under jitter, the check runs in at least 80% of marker cases.
+
+**Reported without a criterion:** the detection rate at ±5%, and the median of
+`verified_within`.
+
+## Result v2
 
 Not yet run.

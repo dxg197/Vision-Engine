@@ -6,6 +6,12 @@
 //! with the (refined) AR poses and compare the measured size with the
 //! printed size. The check never rescales anything: disagreement makes the
 //! capture ineligible for measurement and asks for a rescan.
+//!
+//! Precision is limited by the AR poses, not the marker: refinement makes the
+//! poses mutually consistent but their common scale stays where the AR prior
+//! puts it, with uncertainty about sigma_center / sqrt(sum |C_i - C_mean|^2).
+//! The check therefore reports the bound it can verify (3 sigma, at least
+//! `SCALE_TOLERANCE`) and only flags disagreements beyond that bound.
 
 use nalgebra::Vector2;
 use serde::{Deserialize, Serialize};
@@ -13,12 +19,15 @@ use serde_json::{json, Value};
 
 use crate::geometry::{triangulate_track, Intrinsics, Observation, Pose};
 use crate::marker::Detection;
+use crate::refine::PosePrior;
 
 /// Relative disagreement between AR and marker scale that blocks measurement.
 pub const SCALE_TOLERANCE: f64 = 0.02;
 /// Largest spread of the corner distances (relative) for a usable marker solve.
 pub const MAX_SHAPE_SPREAD: f64 = 0.03;
 pub const MIN_MARKER_EDGE_PX: f64 = 20.0;
+/// Above this verifiable bound (3 sigma) the sweep is too short to check scale.
+pub const MAX_VERIFIABLE_BOUND: f64 = 0.10;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -79,41 +88,78 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
         out["views"] = used.len().into();
         return out;
     }
-    let mut corners = Vec::with_capacity(4);
-    for k in 0..4 {
-        let obs: Vec<Observation> = used.iter().map(|(v, pose, d)| Observation {
-            frame_id: v.frame_id, pixel: Vector2::new(d.corners[k][0], d.corners[k][1]),
-            intrinsics: v.intrinsics, pose }).collect();
-        match triangulate_track(&obs, min_parallax_deg, 2.0, 2, 20.0) {
-            Ok(t) => corners.push(t),
-            Err(e) => {
-                let mut out = base("not_checked", "reference_corner_not_triangulated");
-                out["corner_rejection"] = e.as_str().into();
-                out["views"] = used.len().into();
-                return out;
+    let solve = |subset: &[&(&View, &Pose, &Detection)]| -> Result<(f64, f64, f64, f64), &'static str> {
+        let mut corners = Vec::with_capacity(4);
+        for k in 0..4 {
+            let obs: Vec<Observation> = subset.iter().map(|(v, pose, d)| Observation {
+                frame_id: v.frame_id, pixel: Vector2::new(d.corners[k][0], d.corners[k][1]),
+                intrinsics: v.intrinsics, pose }).collect();
+            corners.push(triangulate_track(&obs, min_parallax_deg, 2.0, 2, 20.0).map_err(|e| e.as_str())?);
+        }
+        let p: Vec<_> = corners.iter().map(|t| t.point).collect();
+        // Four sides plus both diagonals over sqrt(2): six estimates of the side.
+        let estimates: Vec<f64> = (0..4).map(|i| (p[i] - p[(i + 1) % 4]).norm())
+            .chain([(p[0] - p[2]).norm() / 2f64.sqrt(), (p[1] - p[3]).norm() / 2f64.sqrt()]).collect();
+        let mean = estimates.iter().sum::<f64>() / 6.0;
+        let spread = estimates.iter().map(|e| (e / mean - 1.0).abs()).fold(0.0, f64::max);
+        Ok((mean, spread, corners.iter().map(|t| t.max_parallax_deg).fold(f64::MAX, f64::min),
+            corners.iter().map(|t| t.reprojection_rmse_px).fold(0.0, f64::max)))
+    };
+    let all: Vec<&(&View, &Pose, &Detection)> = used.iter().collect();
+    let (mean, spread, parallax, rmse) = match solve(&all) {
+        Ok(v) => v,
+        Err(e) => {
+            let mut out = base("not_checked", "reference_corner_not_triangulated");
+            out["corner_rejection"] = e.into();
+            out["views"] = used.len().into();
+            return out;
+        }
+    };
+    let ratio = mean / reference.side_length_m;
+    // Uncertainty: the AR prior's common-scale term plus a leave-one-view-out
+    // (jackknife) term for per-view detection and pose noise.
+    let centres: Vec<_> = used.iter().map(|(_, pose, _)| pose.center()).collect();
+    let centroid = centres.iter().sum::<nalgebra::Vector3<f64>>() / centres.len() as f64;
+    let moment = centres.iter().map(|c| (c - centroid).norm_squared()).sum::<f64>().sqrt();
+    let sigma_gauge = if moment > 0.0 { PosePrior::default().sigma_center_m / moment } else { f64::INFINITY };
+    let n = used.len();
+    let mut leave_out = Vec::new();
+    if n >= 3 {
+        for skip in 0..n {
+            let subset: Vec<_> = used.iter().enumerate().filter(|(i, _)| *i != skip).map(|(_, u)| u).collect();
+            if let Ok((m, ..)) = solve(&subset) {
+                leave_out.push(m / reference.side_length_m);
             }
         }
     }
-    let p: Vec<_> = corners.iter().map(|t| t.point).collect();
-    // Four sides plus both diagonals over sqrt(2): six estimates of the side.
-    let estimates: Vec<f64> = (0..4).map(|i| (p[i] - p[(i + 1) % 4]).norm())
-        .chain([(p[0] - p[2]).norm() / 2f64.sqrt(), (p[1] - p[3]).norm() / 2f64.sqrt()]).collect();
-    let mean = estimates.iter().sum::<f64>() / 6.0;
-    let spread = estimates.iter().map(|e| (e / mean - 1.0).abs()).fold(0.0, f64::max);
-    let ratio = mean / reference.side_length_m;
+    let sigma_jackknife = if leave_out.len() == n && n >= 3 {
+        let mean_lo = leave_out.iter().sum::<f64>() / n as f64;
+        ((n - 1) as f64 / n as f64 * leave_out.iter().map(|r| (r - mean_lo).powi(2)).sum::<f64>()).sqrt()
+    } else {
+        0.0
+    };
+    let sigma = (sigma_gauge.powi(2) + sigma_jackknife.powi(2)).sqrt();
+    let bound = (3.0 * sigma).max(SCALE_TOLERANCE);
     let mut out = if spread > MAX_SHAPE_SPREAD {
         base("not_checked", "reference_shape_inconsistent")
-    } else if (ratio - 1.0).abs() > SCALE_TOLERANCE {
+    } else if bound > MAX_VERIFIABLE_BOUND {
+        base("not_checked", "camera_sweep_too_short_for_scale_check")
+    } else if (ratio - 1.0).abs() > bound {
         base("inconsistent", "ar_scale_disagrees_with_reference")
     } else {
         base("consistent", "ar_scale_matches_reference")
     };
-    out["views"] = used.len().into();
+    out["views"] = n.into();
     out["measured_side_m"] = mean.into();
     out["ar_to_reference_ratio"] = ratio.into();
+    out["ratio_sigma"] = sigma.into();
+    out["ratio_sigma_ar_prior"] = sigma_gauge.into();
+    out["ratio_sigma_jackknife"] = sigma_jackknife.into();
+    // The check verifies scale only to within this relative bound.
+    out["verified_within"] = bound.into();
     out["shape_spread"] = spread.into();
-    out["corner_parallax_deg"] = corners.iter().map(|t| t.max_parallax_deg).fold(f64::MAX, f64::min).into();
-    out["corner_reprojection_rmse_px"] = corners.iter().map(|t| t.reprojection_rmse_px).fold(0.0, f64::max).into();
+    out["corner_parallax_deg"] = parallax.into();
+    out["corner_reprojection_rmse_px"] = rmse.into();
     out
 }
 
@@ -127,16 +173,16 @@ mod tests {
                                       "width": 640, "height": 426, "distortion": []})).unwrap()
     }
 
-    /// Cameras on a sideways line looking down +z at a 0.2 m marker 1 m away.
+    /// Cameras on a sideways line looking down +z at a 0.2 m marker 2 m away.
     fn views_for(world_scale: f64) -> (Vec<Pose>, Vec<Vec<Detection>>) {
         let k = intrinsics();
         let half = 0.1;
-        let marker = [Vector3::new(-half, -half, 1.0), Vector3::new(half, -half, 1.0),
-                      Vector3::new(half, half, 1.0), Vector3::new(-half, half, 1.0)];
+        let marker = [Vector3::new(-half, -half, 2.0), Vector3::new(half, -half, 2.0),
+                      Vector3::new(half, half, 2.0), Vector3::new(-half, half, 2.0)];
         let mut poses = Vec::new();
         let mut dets = Vec::new();
-        for i in 0..5 {
-            let x = -0.2 + 0.1 * i as f64;
+        for i in 0..9 {
+            let x = -0.6 + 0.15 * i as f64;
             // AR reports camera centres scaled by world_scale (a pure scale error).
             let mut rows = [[0.0; 4]; 4];
             let r = Matrix3::<f64>::identity();
@@ -174,10 +220,20 @@ mod tests {
     }
 
     #[test]
-    fn five_percent_scale_error_is_caught() {
-        let out = run(1.05);
+    fn gross_scale_error_is_caught() {
+        let out = run(1.15);
         assert_eq!(out["verdict"], "inconsistent", "{out}");
-        assert!((out["ar_to_reference_ratio"].as_f64().unwrap() - 1.05).abs() < 1e-3);
+        assert!((out["ar_to_reference_ratio"].as_f64().unwrap() - 1.15).abs() < 1e-3);
+    }
+
+    #[test]
+    fn error_inside_the_verifiable_bound_is_not_flagged() {
+        // 9 views over 1.2 m (scaled by 1.022): sum |C - mean|^2 = 1.35 * 1.022^2,
+        // so sigma = 0.01 / 1.187 and the bound is 3 sigma = 2.53%.
+        let out = run(1.022);
+        let bound = out["verified_within"].as_f64().unwrap();
+        assert!((bound - 3.0 * 0.01 / (1.35f64.sqrt() * 1.022)).abs() < 1e-4, "{out}");
+        assert_eq!(out["verdict"], "consistent", "{out}");
     }
 
     #[test]
