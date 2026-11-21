@@ -99,6 +99,48 @@ it.
 
 The test passes only if every criterion holds.
 
-## Result
+## Result (run 2026-11-21; `runs/photo-measure/refine-heldout/score.txt`)
 
-Not yet run.
+**FAILED.** Four of ten criteria were missed.
+
+| Criterion | Jitter | Drift |
+|---|---|---|
+| R1 safety gates unchanged | PASS | PASS |
+| R2 refinement accepted (30/30 attempts) | PASS | PASS |
+| R3 pooled off-surface share | PASS: 5.0% refined vs 33.7% unrefined (limit 5%) | n/a |
+| R4 median object error | **FAIL**: 14.1 mm vs 39.3 mm unrefined (limit 10 mm) | n/a |
+| R5 no case harmed | **FAIL**: 1 case, 10.3 → 15.8 mm | **FAIL**: 3 cases (10.6 → 20.5, 15.3 → 20.6, 11.7 → 18.2 mm) |
+| R6 largest span error | **FAIL**: 13.1% (seed606-handheld/blur_noise, 128 points) | n/a |
+| R7 drift no worse | n/a | PASS: 10.2% refined vs 26.6% unrefined |
+
+All 36 scenes rendered and evaluated without errors, so these numbers cover
+the whole held-out set.
+
+Refinement improves almost every case, and the improvement is large.
+
+The textured cases count only scenes where both runs reconstruct. With
+jitter, refinement also turned one unrefined retake into a reconstruction
+(seed505-line/blur_noise), and two low_texture scenes changed the same way.
+
+It still misses the absolute accuracy targets set before the run.
+
+### Post-hoc (NOT pre-registered; explains, does not overturn, the verdict)
+
+- **Remaining failures are self-consistent but wrong.** In the worst cases the
+  refined image error is small (0.27–0.37 px), yet many points are off-surface:
+  - seed505-line/size_outlier: 36.6% under jitter, 67.5% under drift;
+  - seed606-line/size_outlier: 67.5% under drift.
+
+  Bundle adjustment with an AR prior cannot remove a shared error that all
+  poses agree on. Images constrain only the poses relative to each other. The
+  prior holds the shared part near the AR values, so that part stays wrong.
+- **The 13.1% span error comes from a thin result.** That case
+  (seed606-handheld/blur_noise) released only 128 points. A minimum-span-support
+  rule might help. It would need new seeds to test.
+- **Product decision:** keep refinement on by default, and keep
+  `review_required`. Refinement beats the unrefined path on pooled
+  off-surface share and on median object error under both noise models. The
+  harmed cases lose 5–10 mm.
+
+  Measurements from AR poses still need the optional marker scale check
+  (`core/src/scale.rs`) and must not be presented as verified.

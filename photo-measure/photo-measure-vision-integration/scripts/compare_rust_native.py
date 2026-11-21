@@ -36,6 +36,10 @@ POSE_NOISE_M, POSE_NOISE_DEG = {"jitter": (0.005, 0.3), "drift": (0.003, 0.15)}[
 RUST_OPTIONS = json.loads(os.environ.get("PM_RUST_OPTIONS", "null"))
 # PM_SKIP_PYTHON=1: run only the Rust core (the Python columns repeat the Rust result's status only).
 SKIP_PYTHON = os.environ.get("PM_SKIP_PYTHON") == "1"
+# PM_AR_SCALE=1.05: the AR world is 5% too large (camera centres scaled about the origin).
+AR_SCALE = float(os.environ.get("PM_AR_SCALE", "1"))
+# PM_REFERENCE=1: pass the scene's printed marker (DICT_4X4_50 id 0, 0.2 m) for the scale check.
+REFERENCE = {"dictionary": "DICT_4X4_50", "marker_id": 0, "side_length_m": 0.2} if os.environ.get("PM_REFERENCE") == "1" else None
 
 
 def rotation_noise(rng, sigma_deg):
@@ -60,6 +64,7 @@ def noisy_poses(truth_frames, rng):
         else:
             pose[:3, :3] = rotation_noise(rng, POSE_NOISE_DEG) @ pose[:3, :3]
             pose[:3, 3] += rng.normal(0, POSE_NOISE_M, 3)
+        pose[:3, 3] *= AR_SCALE
         out[frame["frame_index"]] = pose
     return out
 
@@ -84,7 +89,8 @@ def score(report, case, truth_frames):
             "object_median_mm": None if depth["median"] is None else 1000 * depth["median"],
             "object_max_mm": None if depth["maximum"] is None else 1000 * depth["maximum"],
             "span_error_max": max(spans) if spans else None,
-            "refinement": report.get("quality", {}).get("pose_refinement")}
+            "refinement": report.get("quality", {}).get("pose_refinement"),
+            "scale_check": report.get("quality", {}).get("scale_check")}
 
 
 def main(binary, out_dir, cases):
@@ -100,6 +106,7 @@ def main(binary, out_dir, cases):
         poses = noisy_poses(truth["frames"], rng)
         request = {"schema_version": "photo-measure-reconstruct-request/1", "world_id": f"virtual:{name}",
                    **({"options": RUST_OPTIONS} if RUST_OPTIONS else {}),
+                   **({"reference": REFERENCE} if REFERENCE else {}),
                    "frames": [{"frame_index": m["frame_index"], "timestamp_s": m["timestamp_s"],
                                "image": str((case / "inputs" / m["file"]).resolve()),
                                "intrinsics": config["intrinsics"],
@@ -126,13 +133,15 @@ def main(binary, out_dir, cases):
             python = {"status": "skipped", "points": []}
         _, truth_frames = load_truth(case)
         if case.name in ("pure_rotation", "missing_reference"):
-            rows.append((name, {"status": rust["status"], "refinement": rust.get("quality", {}).get("pose_refinement")},
+            rows.append((name, {"status": rust["status"], "refinement": rust.get("quality", {}).get("pose_refinement"),
+                                "scale_check": rust.get("quality", {}).get("scale_check")},
                          {"status": python["status"]}, rust_s, python_s))
             continue
         rows.append((name, score(rust, case, truth_frames),
                      {"status": "skipped"} if SKIP_PYTHON else score(python, case, truth_frames), rust_s, python_s))
     fmt = lambda v, f: "-" if v is None else format(v, f)
-    print(f"Native-pose path, AR stand-in = true pose + {NOISE} noise ({POSE_NOISE_M*1000:.0f} mm, {POSE_NOISE_DEG} deg); rust options {RUST_OPTIONS}\n")
+    print(f"Native-pose path, AR stand-in = true pose + {NOISE} noise ({POSE_NOISE_M*1000:.0f} mm, {POSE_NOISE_DEG} deg),"
+          f" AR scale {AR_SCALE}; rust options {RUST_OPTIONS}; reference {REFERENCE}\n")
     print(f"{'case':34s} {'impl':6s} {'status':13s} {'rel/wh':>9s} {'off>50mm':>8s} {'worst':>6s} {'obj med':>7s} {'obj max':>7s} {'span':>6s} {'secs':>5s}")
     for name, r, p, rs, ps in rows:
         for label, s, secs in (("rust", r, rs), ("python", p, ps)):

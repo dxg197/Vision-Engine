@@ -12,3 +12,5 @@ pub mod sift;
 pub mod geometry;
 pub mod reconstruct;
 pub mod refine;
+pub mod marker;
+pub mod scale;

@@ -3,7 +3,9 @@
 //! (`reconstruct_frames(..., pose_source="native")`).
 //!
 //! The phone's AR session supplies metric poses in one uninterrupted world,
-//! so there is no marker detection, PnP or bundle adjustment on this path.
+//! so there is no PnP here. The AR poses are refined against image features
+//! (`refine.rs`, scale kept), and an optional printed marker checks the AR
+//! scale (`scale.rs`).
 //! Output is a `diamond-spatial/1` report. Only `points` are released for
 //! measurement; `withheld_points` failed multi-view verification.
 
@@ -14,6 +16,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::geometry::{median, triangulate_track, Intrinsics, Observation, Pose};
+use crate::marker::{self, Detection};
+use crate::scale::{self, Reference};
 use crate::raster::{laplacian_variance, rgb_to_gray};
 use crate::refine::{refine_poses, Camera, PosePrior, Track};
 use crate::sift::{detect_and_compute, Features, SiftParams};
@@ -84,6 +88,7 @@ struct Prepared {
     sharpness: f64,
     raster_sha256: String,
     pose_refined: bool,
+    markers: Vec<Detection>,
 }
 
 fn validate(frames: &[Frame], options: &Options) -> Result<(), InputError> {
@@ -519,7 +524,17 @@ fn triangulate_all(prepared: &[Prepared], tracks: &[Vec<(usize, usize)>], option
 
 /// Reconstruct visible surface points in metres from AR-posed frames.
 pub fn reconstruct_native(frames: Vec<Frame>, world_id: &str, options: &Options) -> Result<Value, InputError> {
+    reconstruct_native_with_reference(frames, world_id, options, None)
+}
+
+/// As `reconstruct_native`, plus an optional printed reference marker whose
+/// known size checks the AR session's metric scale.
+pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, options: &Options,
+                                         reference: Option<&Reference>) -> Result<Value, InputError> {
     validate(&frames, options)?;
+    if let Some(r) = reference {
+        r.validate().map_err(InputError)?;
+    }
     if world_id.is_empty() || world_id.len() > 128 {
         return Err(InputError("native frames require a nonempty bounded world_id".into()));
     }
@@ -533,10 +548,11 @@ pub fn reconstruct_native(frames: Vec<Frame>, world_id: &str, options: &Options)
         let (w, h) = (frame.width as usize, frame.height as usize);
         let gray = rgb_to_gray(&frame.rgb, w, h);
         let features = detect_and_compute(&gray, w, h, &sift);
+        let markers = if reference.is_some() { marker::detect(&gray, w, h) } else { Vec::new() };
         let keypoints = features.keypoints.iter().map(|k| Vector2::new(k.x as f64, k.y as f64)).collect();
         prepared.push(Prepared {
             frame_id: frame.frame_index, sharpness: laplacian_variance(&gray, w, h),
-            raster_sha256: sha256_hex(&frame.rgb), pose_refined: false, pose, keypoints, features, frame,
+            raster_sha256: sha256_hex(&frame.rgb), pose_refined: false, pose, keypoints, features, frame, markers,
         });
     }
     let cache = MatchCache { frames: &prepared, ratio: options.match_ratio, cache: Default::default() };
@@ -584,8 +600,17 @@ pub fn reconstruct_native(frames: Vec<Frame>, world_id: &str, options: &Options)
     let positions: Vec<Vector3<f64>> = prepared.iter().filter_map(|p| p.pose.map(|q| q.center())).collect();
     let baseline = positions.iter().flat_map(|a| positions.iter().map(move |b| (a - b).norm())).fold(0.0, f64::max);
     let minimum_baseline = 0.01;
+    let scale_check = match reference {
+        Some(r) => {
+            let views: Vec<scale::View> = prepared.iter().map(|p| scale::View { frame_id: p.frame_id,
+                intrinsics: &p.frame.intrinsics, pose: p.pose.as_ref(), detections: &p.markers }).collect();
+            scale::check(&views, r, options.min_parallax_deg)
+        }
+        None => json!({"verdict": "not_requested"}),
+    };
+    let scale_disagrees = scale_check["verdict"] == "inconsistent";
     let sufficient = positions.len() >= 2 && baseline >= minimum_baseline
-        && verified.len() >= options.minimum_points && translation_observed;
+        && verified.len() >= options.minimum_points && translation_observed && !scale_disagrees;
     let mut reasons = Vec::new();
     if positions.len() < 2 { reasons.push("insufficient_registered_views") }
     if baseline < minimum_baseline { reasons.push("insufficient_camera_translation") }
@@ -593,7 +618,10 @@ pub fn reconstruct_native(frames: Vec<Frame>, world_id: &str, options: &Options)
     else if verified.len() < options.minimum_points { reasons.push("insufficient_verified_surface_points") }
     if motion["rotation_only_explains_motion"] == true { reasons.push("image_motion_explained_by_camera_rotation") }
     else if !translation_observed { reasons.push("insufficient_independent_translation_evidence") }
-    let guidance = if sufficient {
+    if scale_disagrees { reasons.push("ar_scale_disagrees_with_reference") }
+    let guidance = if scale_disagrees {
+        "Retake: the AR session's scale disagrees with the printed marker. Restart tracking, move slowly, and keep the marker in view."
+    } else if sufficient {
         "Review visible surface coverage and capture another view for any unobserved feature."
     } else {
         "Retake: move sideways around the item, keep the scene still, and include textured surfaces."
@@ -621,7 +649,8 @@ pub fn reconstruct_native(frames: Vec<Frame>, world_id: &str, options: &Options)
         "mode": "spatial_inspection", "units": "m", "world_id": world_id,
         "world_coordinate_convention": "host_world_opencv_camera_axes",
         "camera_coordinate_convention": "opencv_x_right_y_down_z_forward",
-        "pose_source": "native", "reference": Value::Null, "scale_source": "native_metric_pose",
+        "pose_source": "native", "reference": reference.map(|r| json!(r)).unwrap_or(Value::Null),
+        "scale_source": "native_metric_pose",
         "frames": frames_json,
         "points": verified.into_iter().map(|(p, s)| point_json(&p, s)).collect::<Vec<_>>(),
         "withheld_points": withheld.into_iter().map(|(p, s)| point_json(&p, s)).collect::<Vec<_>>(),
@@ -642,6 +671,7 @@ pub fn reconstruct_native(frames: Vec<Frame>, world_id: &str, options: &Options)
             "median_reprojection_rmse_px": if errors.is_empty() { Value::Null } else { median(&mut errors).into() },
             "rejected_tracks": rejected, "failure_reasons": reasons,
             "pose_refinement": refinement,
+            "scale_check": scale_check,
             "motion_evidence": motion,
             "measurement_eligible": sufficient, "complete_object_coverage": false,
             "accuracy_verified": false, "guidance": guidance,
@@ -667,6 +697,9 @@ pub struct Request {
     pub world_id: String,
     #[serde(default)]
     pub options: Option<Options>,
+    /// Optional printed marker of known size for the AR scale check.
+    #[serde(default)]
+    pub reference: Option<Reference>,
     pub frames: Vec<RequestFrame>,
 }
 
@@ -704,6 +737,7 @@ impl Request {
             world_from_camera: if f.tracking_state == "normal" { f.world_from_camera } else { None },
             intrinsics: f.intrinsics,
         }).collect();
-        reconstruct_native(frames, &self.world_id, &self.options.unwrap_or_default())
+        reconstruct_native_with_reference(frames, &self.world_id, &self.options.unwrap_or_default(),
+                                          self.reference.as_ref())
     }
 }

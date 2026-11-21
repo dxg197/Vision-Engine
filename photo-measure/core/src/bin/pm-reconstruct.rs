@@ -2,6 +2,7 @@
 //!
 //! `pm-reconstruct run <request.json>`  prints a diamond-spatial/1 report.
 //! `pm-reconstruct sift <image>`        prints SIFT keypoints and descriptors.
+//! `pm-reconstruct marker <image>`      prints DICT_4X4_50 marker detections.
 
 use photo_measure_core::raster::rgb_to_gray;
 use photo_measure_core::reconstruct::Request;
@@ -53,8 +54,19 @@ fn main() -> ExitCode {
             println!("{}", serde_json::Value::Array(kps));
             ExitCode::SUCCESS
         }
+        (Some("marker"), 3) => {
+            let (rgb, w, h) = match load_rgb(Path::new(&args[2])) {
+                Ok(v) => v,
+                Err(e) => { eprintln!("{e}"); return ExitCode::from(1) }
+            };
+            let found = photo_measure_core::marker::detect(&rgb_to_gray(&rgb, w, h), w, h);
+            let out: Vec<serde_json::Value> = found.iter().map(|d| serde_json::json!({
+                "id": d.id, "corners": d.corners, "hamming": d.hamming })).collect();
+            println!("{}", serde_json::Value::Array(out));
+            ExitCode::SUCCESS
+        }
         _ => {
-            eprintln!("usage: pm-reconstruct run <request.json> | pm-reconstruct sift <image>");
+            eprintln!("usage: pm-reconstruct run <request.json> | sift <image> | marker <image>");
             ExitCode::from(2)
         }
     }
