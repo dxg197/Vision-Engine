@@ -11,6 +11,9 @@
   const MIN_AREA_PIXELS = 100;
   const MIN_CORNER_SINE = 0.01;
   const HORIZON_TOLERANCE = 1e-5;
+  const MAX_POLYGON_POINTS = 1000;
+  // Default tap (placement) uncertainty, in image pixels, for each selected point.
+  const DEFAULT_TAP_SIGMA_PX = 1.5;
 
   function point(p) {
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
@@ -33,10 +36,64 @@
     return twiceArea / 2;
   }
 
+  // Shoelace area without shape checks (the reference quad is validated separately).
+  function shoelaceArea(pts) {
+    const result = Math.abs(signedArea(pts));
+    if (!Number.isFinite(result)) throw new Error('The polygon coordinates are too large.');
+    return result;
+  }
+
+  function cross2(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+
+  // Same tests as MeasurementCore.roomFromPoints, on the x/y plane.
+  function segmentsIntersect(a, b, c, d, epsilonDistance, epsilonArea) {
+    const orient = value => Math.abs(value) <= epsilonArea ? 0 : Math.sign(value);
+    const p = orient(cross2(a, b, c)), q = orient(cross2(a, b, d));
+    const r = orient(cross2(c, d, a)), s = orient(cross2(c, d, b));
+    if (p * q < 0 && r * s < 0) return true;
+    const onSegment = (u, v, t) => t.x >= Math.min(u.x, v.x) - epsilonDistance && t.x <= Math.max(u.x, v.x) + epsilonDistance
+      && t.y >= Math.min(u.y, v.y) - epsilonDistance && t.y <= Math.max(u.y, v.y) + epsilonDistance;
+    return (!p && onSegment(a, b, c)) || (!q && onSegment(a, b, d)) || (!r && onSegment(c, d, a)) || (!s && onSegment(c, d, b));
+  }
+
+  /** Area of a simple polygon given in boundary order. Repeated, folded and
+   *  self-crossing outlines are rejected rather than given a misleading area. */
   function polygonArea(points) {
     if (!Array.isArray(points)) throw new Error('Provide the polygon points in order.');
-    const result = Math.abs(signedArea(points.map(point)));
-    if (!Number.isFinite(result)) throw new Error('The polygon coordinates are too large.');
+    const pts = points.map(point);
+    if (pts.length < 3 || pts.length > MAX_POLYGON_POINTS) {
+      throw new Error(`Select between 3 and ${MAX_POLYGON_POINTS} outline corners, in order around the shape.`);
+    }
+    const origin = pts[0];
+    const local = pts.map(p => ({ x: p.x - origin.x, y: p.y - origin.y }));
+    const span = Math.max(...local.map(p => Math.hypot(p.x, p.y)));
+    if (!Number.isFinite(span)) throw new Error('The polygon coordinates are too large.');
+    if (span === 0) throw new Error('The outline has no measurable size.');
+    const epsilonDistance = 1e-10 * Math.max(1, span), epsilonArea = epsilonDistance * span;
+    const n = local.length;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (Math.hypot(local[i].x - local[j].x, local[i].y - local[j].y) <= epsilonDistance) {
+          throw new Error('Outline corners must be distinct. Do not repeat the first corner at the end.');
+        }
+      }
+      const previous = local[(i + n - 1) % n], current = local[i], next = local[(i + 1) % n];
+      const turn = cross2(previous, current, next);
+      const forwardDot = (current.x - previous.x) * (next.x - current.x) + (current.y - previous.y) * (next.y - current.y);
+      if (Math.abs(turn) <= epsilonArea && forwardDot < 0) {
+        throw new Error('The outline doubles back on itself. Select corners in boundary order.');
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+        if (segmentsIntersect(local[i], local[(i + 1) % n], local[j], local[(j + 1) % n], epsilonDistance, epsilonArea)) {
+          throw new Error('The outline crosses or touches itself. Select corners in order around the boundary.');
+        }
+      }
+    }
+    const result = shoelaceArea(pts);
+    if (!(result > epsilonArea)) throw new Error('The outline has zero or numerically unstable area.');
     return result;
   }
 
@@ -69,7 +126,7 @@
       }
       turnSign = sign;
     }
-    if (polygonArea(pts) < MIN_AREA_PIXELS) {
+    if (shoelaceArea(pts) < MIN_AREA_PIXELS) {
       throw new Error('The reference covers too little of the photo. Use a larger reference or move closer.');
     }
     return pts;
@@ -197,7 +254,73 @@
     return true;
   }
 
-  function measure(calibration, a, b) {
+  function tapSigma(options) {
+    const sigma = options === undefined || options === null || options.sigmaPx === undefined
+      ? DEFAULT_TAP_SIGMA_PX : options.sigmaPx;
+    if (!Number.isFinite(sigma) || sigma < 0) {
+      throw new Error('Tap uncertainty must be a finite, nonnegative number of pixels.');
+    }
+    return sigma;
+  }
+
+  // First-order propagation of tap error. Each image coordinate (the four
+  // reference corners, then each measured point) is shifted by -sigma and
+  // +sigma on its own; the larger change of the result per coordinate is
+  // combined in quadrature. Returns null when a shifted input can no longer be
+  // calibrated or measured: the result is then not bounded at all.
+  function propagate(calibration, points, mapped, sigma, value, nominal) {
+    const deviations = [];
+    const shiftedValue = (pts) => {
+      const v = value(pts);
+      if (!Number.isFinite(v)) throw new Error('unbounded');
+      return Math.abs(v - nominal);
+    };
+    try {
+      for (let i = 0; i < 4; i++) {
+        for (const axis of ['x', 'y']) {
+          let worst = 0;
+          for (const sign of [-1, 1]) {
+            const corners = calibration.corners.map(c => ({ x: c.x, y: c.y }));
+            corners[i][axis] += sign * sigma;
+            const shifted = calibrateRectangle(corners, calibration.width, calibration.height);
+            worst = Math.max(worst, shiftedValue(points.map(p => mapPoint(shifted, p))));
+          }
+          deviations.push(worst);
+        }
+      }
+      for (let i = 0; i < points.length; i++) {
+        for (const axis of ['x', 'y']) {
+          let worst = 0;
+          for (const sign of [-1, 1]) {
+            const p = { x: points[i].x, y: points[i].y };
+            p[axis] += sign * sigma;
+            const pts = mapped.slice();
+            pts[i] = mapPoint(calibration, p);
+            worst = Math.max(worst, shiftedValue(pts));
+          }
+          deviations.push(worst);
+        }
+      }
+    } catch {
+      return null;
+    }
+    const uncertainty = Math.hypot(...deviations);
+    return Number.isFinite(uncertainty) ? uncertainty : null;
+  }
+
+  function withInterval(result, value, uncertainty) {
+    result.uncertainty = uncertainty;
+    result.low = uncertainty === null ? null : Math.max(0, value - uncertainty);
+    result.high = uncertainty === null ? null : value + uncertainty;
+    return result;
+  }
+
+  const segmentLength = pts => Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+
+  /** Distance on the reference plane. `uncertainty` (with `low`/`high`) is the
+   *  tap-error propagation for `options.sigmaPx` pixels, or null when a small
+   *  shift of any point makes the measurement impossible. */
+  function measure(calibration, a, b, options) {
     const first = mapPoint(calibration, a);
     const second = mapPoint(calibration, b);
     if (!Array.isArray(calibration.corners) || calibration.corners.length !== 4) {
@@ -205,11 +328,28 @@
     }
     const length = Math.hypot(second.x - first.x, second.y - first.y);
     if (!Number.isFinite(length)) throw new Error('This distance cannot be measured reliably.');
-    return {
-      length,
-      extrapolated: !insideConvexQuad(calibration.corners, a) || !insideConvexQuad(calibration.corners, b)
-    };
+    const extrapolated = !insideConvexQuad(calibration.corners, a) || !insideConvexQuad(calibration.corners, b);
+    const sigma = tapSigma(options);
+    const points = [point(a), point(b)];
+    const uncertainty = propagate(calibration, points, [first, second], sigma, segmentLength, length);
+    return withInterval({ length, extrapolated }, length, uncertainty);
   }
 
-  return Object.freeze({ calibrateRectangle, mapPoint, measure, polygonArea });
+  /** Area of an image outline on the reference plane, with the same
+   *  extrapolation flag and tap-error interval as `measure`. */
+  function measureArea(calibration, points, options) {
+    if (!Array.isArray(points)) throw new Error('Provide the polygon points in order.');
+    const pts = points.map(point);
+    const mapped = pts.map(p => mapPoint(calibration, p));
+    if (!calibration || !Array.isArray(calibration.corners) || calibration.corners.length !== 4) {
+      throw new Error('Choose a valid reference rectangle first.');
+    }
+    const area = polygonArea(mapped);
+    const sigma = tapSigma(options);
+    const extrapolated = pts.some(p => !insideConvexQuad(calibration.corners, p));
+    const uncertainty = propagate(calibration, pts, mapped, sigma, shoelaceArea, area);
+    return withInterval({ area, extrapolated }, area, uncertainty);
+  }
+
+  return Object.freeze({ calibrateRectangle, mapPoint, measure, measureArea, polygonArea, DEFAULT_TAP_SIGMA_PX });
 }));

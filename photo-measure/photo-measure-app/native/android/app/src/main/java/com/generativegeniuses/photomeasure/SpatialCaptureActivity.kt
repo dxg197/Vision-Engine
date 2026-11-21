@@ -22,8 +22,11 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.ar.core.ArCoreApk
+import com.google.ar.core.CameraConfig
+import com.google.ar.core.CameraConfigFilter
 import com.google.ar.core.Config
 import com.google.ar.core.Coordinates2d
+import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import org.json.JSONObject
@@ -116,6 +119,7 @@ class SpatialCaptureActivity : Activity() {
                     return
                 }
                 val created = Session(this)
+                preferredCameraConfig(created)?.let { created.cameraConfig = it }
                 created.configure(Config(created).apply {
                     updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
                     planeFindingMode = Config.PlaneFindingMode.DISABLED
@@ -126,6 +130,21 @@ class SpatialCaptureActivity : Activity() {
             session?.resume(); hadRunningSession = true; renderReady = true; surface.onResume()
         } catch (error: Exception) { fail(error.message ?: "Camera tracking could not start.") }
     }
+    /**
+     * ARCore's default CPU image is often 640x480. Prefer a back-camera config whose
+     * CPU image long side is 1280-1600 px (largest such), else the largest at or below
+     * 1600 px, else keep the default. The recorder still checks image size against
+     * getImageIntrinsics() for every frame.
+     */
+    private fun preferredCameraConfig(session: Session): CameraConfig? {
+        val configs = session.getSupportedCameraConfigs(
+            CameraConfigFilter(session).setFacingDirection(CameraConfig.FacingDirection.BACK))
+        fun longSide(config: CameraConfig) = maxOf(config.imageSize.width, config.imageSize.height)
+        fun pixels(config: CameraConfig) = config.imageSize.width.toLong() * config.imageSize.height
+        val bounded = configs.filter { it.facingDirection == CameraConfig.FacingDirection.BACK && longSide(it) <= 1600 }
+        return bounded.filter { longSide(it) >= 1280 }.maxByOrNull(::pixels) ?: bounded.maxByOrNull(::pixels)
+    }
+
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code == 46) {
@@ -170,6 +189,7 @@ class SpatialCaptureActivity : Activity() {
         capture.finish { result ->
             result.onFailure { error -> deliverError(error.message ?: "Capture failed") }
                 .onSuccess {
+                    if (isFinishing || isDestroyed) { deliverError("Capture screen closed before export."); return@onSuccess }
                     status.text = "Choose a folder. The scan will be saved in its own subfolder for companion reconstruction."
                     try {
                         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
@@ -186,6 +206,7 @@ class SpatialCaptureActivity : Activity() {
         val tree = data?.data
         val capture = recorder
         if (result != RESULT_OK || tree == null || capture == null) { deliverError("Scan folder export was cancelled."); return }
+        if (isFinishing || isDestroyed) { deliverError("Capture screen closed before export."); return }
         status.text = "Saving scan folder…"
         Thread {
             var createdFolder: Uri? = null
@@ -234,6 +255,9 @@ class SpatialCaptureActivity : Activity() {
         completed = true; renderReady = false
         // Only called after writer completion or before any recorder existed.
         recorder?.directory?.deleteRecursively()
+        // Background export/finish callbacks can arrive after the activity is gone;
+        // a destroyed instance can no longer return a result, so only clean up.
+        if (isDestroyed) return
         setResult(RESULT_OK, Intent().putExtra("capture", payload.toString())); finish()
     }
 
@@ -261,7 +285,7 @@ class SpatialCaptureActivity : Activity() {
                 normalTracking = frame.camera.trackingState == TrackingState.TRACKING
                 val capture = recorder
                 if (capture != null) {
-                    when (capture.offer(frame)) {
+                    when (capture.offer(frame, rasterToDisplayRotation(frame))) {
                         SpatialCaptureRecorder.OfferResult.LIMIT_REACHED -> runOnUiThread { finishScan() }
                         SpatialCaptureRecorder.OfferResult.STOPPED -> fail("Tracking or camera capture failed. Start a new scan.")
                         else -> Unit
@@ -285,6 +309,18 @@ class SpatialCaptureActivity : Activity() {
                 }
             } catch (error: Exception) { fail(error.message ?: "Camera tracking failed") }
         }
+    }
+
+    /**
+     * Clockwise rotation (0/90/180/270) that makes the saved, unrotated sensor raster
+     * appear upright on the current display, derived from ARCore's image-to-view
+     * mapping for the configured display geometry. Presentation metadata only.
+     */
+    private fun rasterToDisplayRotation(frame: Frame): Int {
+        val view = FloatArray(4)
+        frame.transformCoordinates2d(Coordinates2d.IMAGE_NORMALIZED, floatArrayOf(0f, 0f, 1f, 0f), Coordinates2d.VIEW_NORMALIZED, view)
+        val dx = view[2] - view[0]; val dy = view[3] - view[1]
+        return if (kotlin.math.abs(dx) >= kotlin.math.abs(dy)) { if (dx > 0) 0 else 180 } else { if (dy > 0) 90 else 270 }
     }
 
     private class CropOverlay(activity: Activity) : View(activity) {

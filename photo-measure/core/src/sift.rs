@@ -97,12 +97,12 @@ pub fn detect_and_compute(gray: &[u8], width: usize, height: usize, params: &Sif
     // describing, keep a light record and describe in a second pass that
     // recomputes each octave (cheaper in memory than holding all octaves).
     for o in 0..n_octaves {
-        if octave_base.width <= 2 * IMG_BORDER + 2 || octave_base.height <= 2 * IMG_BORDER + 2 {
+        if octave_base.width < 2 * IMG_BORDER + 1 || octave_base.height < 2 * IMG_BORDER + 1 {
             break;
         }
-        let gauss = octave_gaussians(&octave_base, &sigmas);
-        let dog: Vec<Raster> = (0..layers + 2).map(|i| subtract(&gauss[i + 1], &gauss[i])).collect();
+        let (gauss, dog) = octave_pyramid(octave_base, &sigmas, layers, true);
         find_extrema(o, &gauss, &dog, params, threshold, &mut candidates);
+        drop(dog);
         octave_base = downsample2_nearest(&gauss[layers]);
     }
 
@@ -116,7 +116,11 @@ pub fn detect_and_compute(gray: &[u8], width: usize, height: usize, params: &Sif
         // Strongest first; ties broken by position for determinism.
         candidates.sort_by(|a, b| b.kp.response.total_cmp(&a.kp.response)
             .then(a.kp.y.total_cmp(&b.kp.y)).then(a.kp.x.total_cmp(&b.kp.x)));
-        candidates.truncate(params.n_features);
+        // OpenCV retainBest keeps every keypoint tied with the boundary response.
+        let boundary = candidates[params.n_features - 1].kp.response;
+        let keep = params.n_features + candidates[params.n_features..].iter()
+            .take_while(|c| c.kp.response == boundary).count();
+        candidates.truncate(keep);
     }
 
     // Describe, octave by octave, recomputing each needed octave once.
@@ -124,7 +128,7 @@ pub fn detect_and_compute(gray: &[u8], width: usize, height: usize, params: &Sif
     let mut descriptors = vec![0f32; candidates.len() * DESCRIPTOR_LEN];
     let mut octave_base = initial_image(gray, width, height, params);
     for o in 0..needed {
-        let gauss = octave_gaussians(&octave_base, &sigmas);
+        let (gauss, _) = octave_pyramid(octave_base, &sigmas, layers, false);
         for (i, c) in candidates.iter().enumerate() {
             if c.kp.octave == o {
                 // kp.size is in base-pyramid pixels; the octave grid is 2^o coarser.
@@ -168,14 +172,32 @@ fn layer_sigmas(sigma: f64, layers: usize) -> Vec<f64> {
     sig
 }
 
-fn octave_gaussians(base: &Raster, sigmas: &[f64]) -> Vec<Raster> {
-    let mut gauss = Vec::with_capacity(sigmas.len());
-    gauss.push(base.clone());
-    for &s in &sigmas[1..] {
-        let next = gaussian_blur(gauss.last().unwrap(), s);
+/// One octave's Gaussian layers 1..=layers (index 0 and the two top layers
+/// are only needed for DoG and are dropped as soon as possible) and, when
+/// `with_dog`, all layers+2 DoG images. Peak memory is about 8 layers instead
+/// of the 13 a naive build holds (6 Gaussians, 5 DoGs, a copied base, blur
+/// scratch). `gauss[0]` is left empty.
+fn octave_pyramid(base: Raster, sigmas: &[f64], layers: usize, with_dog: bool) -> (Vec<Raster>, Vec<Raster>) {
+    let top = if with_dog { layers + 2 } else { layers };
+    let mut gauss: Vec<Raster> = Vec::with_capacity(top + 1);
+    let mut dog = Vec::with_capacity(if with_dog { layers + 2 } else { 0 });
+    gauss.push(base);
+    for i in 1..=top {
+        let next = gaussian_blur(&gauss[i - 1], sigmas[i]);
+        if with_dog {
+            dog.push(subtract(&next, &gauss[i - 1]));
+        }
         gauss.push(next);
+        if i == 1 {
+            gauss[0] = Raster::new(0, 0);
+        }
+        if i > layers + 1 {
+            // Layers above `layers` only feed DoG; drop the one no longer needed.
+            gauss[i - 1] = Raster::new(0, 0);
+        }
     }
-    gauss
+    gauss.truncate(layers + 1);
+    (gauss, dog)
 }
 
 fn subtract(a: &Raster, b: &Raster) -> Raster {
@@ -364,11 +386,20 @@ fn orientation_histogram(img: &Raster, cx: usize, cy: usize, radius: isize, sigm
     hist
 }
 
-/// Angle in degrees in [0, 360), as OpenCV's `fastAtan2` (to float precision).
+/// OpenCV's `fastAtan2`: a 7th-order polynomial (error up to ~0.01 degrees),
+/// reproduced exactly because exact atan2 shifts descriptor bin weights.
 #[inline]
 fn fast_atan2_deg(y: f32, x: f32) -> f32 {
-    let a = y.atan2(x).to_degrees();
-    if a < 0.0 { a + 360.0 } else { a }
+    let k = (180.0 / std::f64::consts::PI) as f32;
+    let (p1, p3, p5, p7) = (0.999_787_841_279_480_7f32 * k, -0.325_808_397_464_097_5f32 * k,
+                            0.155_578_651_846_328_1f32 * k, -0.044_326_555_541_281_92f32 * k);
+    let (ax, ay) = (x.abs(), y.abs());
+    let eps = f64::EPSILON as f32;
+    let poly = |c: f32| { let c2 = c * c; (((p7 * c2 + p5) * c2 + p3) * c2 + p1) * c };
+    let mut a = if ax >= ay { poly(ay / (ax + eps)) } else { 90.0 - poly(ax / (ay + eps)) };
+    if x < 0.0 { a = 180.0 - a }
+    if y < 0.0 { a = 360.0 - a }
+    a
 }
 
 fn describe(img: &Raster, ptx: f32, pty: f32, ori: f32, scl: f32, dst: &mut [f32]) {
@@ -494,7 +525,14 @@ mod tests {
         }
         let params = SiftParams { n_features: 50, ..SiftParams::default() };
         let f = detect_and_compute(&img, w, h, &params);
-        assert!(f.keypoints.len() <= 50 && !f.keypoints.is_empty());
+        // As OpenCV retainBest: the cap is exceeded only by keypoints tied with
+        // the 50th response (extra orientations of one extremum share it).
+        assert!(!f.keypoints.is_empty());
+        let mut responses: Vec<f32> = f.keypoints.iter().map(|k| k.response).collect();
+        responses.sort_by(|a, b| b.total_cmp(a));
+        if responses.len() > 50 {
+            assert!(responses[50..].iter().all(|&r| r == responses[49]), "{} keypoints", responses.len());
+        }
     }
 
     #[test]

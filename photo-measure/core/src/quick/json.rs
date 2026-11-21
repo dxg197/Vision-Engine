@@ -17,7 +17,7 @@ use super::measurement::{
     self, BoxMeasurement, FocalEstimate, FocalRaw, GroundRange, GroundRangeInput, Intrinsics,
     KnownTargetRange, KnownTargetRaw, Point3, RoomMeasurement,
 };
-use super::planar::{self, Calibration, PlanarMeasurement, Point2};
+use super::planar::{self, Calibration, PlanarArea, PlanarMeasurement, Point2};
 use super::{fail, QuickResult};
 
 /// A JS number from an optional JSON value (`undefined`/non-number -> NaN).
@@ -96,10 +96,36 @@ pub fn map_point(calibration: &Value, point: &Value) -> QuickResult<Point2> {
     planar::map_point(&calibration_value(calibration).0, planar_point(point))
 }
 
-/// `PhotoGeometry.measure(calibration, a, b)`.
+/// `PhotoGeometry.measure(calibration, a, b)` (default tap uncertainty).
 pub fn measure(calibration: &Value, a: &Value, b: &Value) -> QuickResult<PlanarMeasurement> {
+    measure_with_options(calibration, a, b, None)
+}
+
+/// The `sigmaPx` option as the JS reads it: `undefined`/`null` options, a
+/// non-object, or an absent key use the default; anything else present is
+/// validated as a number (non-numbers fail like NaN).
+fn sigma_option(options: Option<&Value>) -> Option<f64> {
+    options.and_then(Value::as_object).and_then(|o| o.get("sigmaPx")).map(|v| num(Some(v)))
+}
+
+/// `PhotoGeometry.measure(calibration, a, b, options)`.
+pub fn measure_with_options(
+    calibration: &Value,
+    a: &Value,
+    b: &Value,
+    options: Option<&Value>,
+) -> QuickResult<PlanarMeasurement> {
     let (calibration, readable) = calibration_value(calibration);
-    planar::measure_impl(&calibration, planar_point(a), planar_point(b), readable)
+    planar::measure_impl(&calibration, planar_point(a), planar_point(b), readable, sigma_option(options))
+}
+
+/// `PhotoGeometry.measureArea(calibration, points, options)`.
+pub fn measure_area(calibration: &Value, points: &Value, options: Option<&Value>) -> QuickResult<PlanarArea> {
+    let Some(points) = planar_points(points) else {
+        return fail("Provide the polygon points in order.");
+    };
+    let (calibration, readable) = calibration_value(calibration);
+    planar::measure_area_impl(&calibration, &points, readable, sigma_option(options))
 }
 
 /// `PhotoGeometry.polygonArea(points)`.

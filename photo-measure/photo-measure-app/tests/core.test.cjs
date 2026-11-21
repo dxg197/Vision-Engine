@@ -142,6 +142,39 @@ test('planar module recovers a known oblique metric diagonal independently of th
   near(P.measure(c,image(.3,.1),image(.6,.5)).length,.5);assert.equal(P.measure(c,image(.3,.1),image(.6,.5)).extrapolated,true);
   fails(()=>P.mapPoint({matrix:[1,2,3]},{x:10,y:10}),/valid reference/);
 });
+test('polygon area rejects crossing, repeated and too-few corners instead of returning a wrong area', () => {
+  const pts = list => list.map(([x,y]) => ({x,y}));
+  fails(() => P.polygonArea(pts([[0,0],[2,1],[2,0],[0,1]])), /crosses or touches/);
+  fails(() => P.polygonArea(pts([[0,0],[2,1]])), /between 3 and 1000/);
+  fails(() => P.polygonArea([]), /between 3 and 1000/);
+  fails(() => P.polygonArea(pts([[0,0],[2,0],[2,1],[0,0]])), /distinct/);
+  fails(() => P.polygonArea(pts([[0,0],[1,0],[2,0]])), /doubles back/);
+  near(P.polygonArea(pts([[0,0],[4,0],[4,2],[2,2],[2,4],[0,4]])), 12);
+});
+// The review's floor scene: 4032x3024 photo, camera 1.4 m high and 35 degrees down, f = 3000 px, A4 on the floor 1 m ahead.
+const tilt = 35 * Math.PI / 180;
+const floorPoint = (x, y) => { const zc = y * Math.cos(tilt) + 1.4 * Math.sin(tilt), yc = -y * Math.sin(tilt) + 1.4 * Math.cos(tilt); return {x: 2016 + 3000 * x / zc, y: 1512 + 3000 * yc / zc}; };
+const floorCal = P.calibrateRectangle([floorPoint(-.105,1), floorPoint(.105,1), floorPoint(.105,1.297), floorPoint(-.105,1.297)], .21, .297);
+test('planar lengths far from the reference carry a wide tap-error interval', () => {
+  const far = P.measure(floorCal, floorPoint(-.5,6), floorPoint(.5,6));
+  near(far.length, 1, 1e-9); assert.equal(far.extrapolated, true);
+  assert.ok(far.uncertainty / far.length > .1, `relative uncertainty ${far.uncertainty / far.length}`);
+  assert.equal(far.low, far.length - far.uncertainty); assert.equal(far.high, far.length + far.uncertainty);
+  const close = P.measure(floorCal, floorPoint(-.1,1.1), floorPoint(.1,1.1));
+  assert.ok(close.uncertainty / close.length < .02); assert.equal(close.extrapolated, false);
+  assert.equal(P.measure(floorCal, floorPoint(-.1,1.1), floorPoint(.1,1.1), {sigmaPx: 0}).uncertainty, 0);
+  fails(() => P.measure(floorCal, floorPoint(-.1,1.1), floorPoint(.1,1.1), {sigmaPx: -1}), /nonnegative/);
+  // 20 px below the horizon a tap shift can cross it: the length has no bound at all.
+  const edge = P.measure(floorCal, floorPoint(0,3), {x: 2016, y: 1512 - 3000 * Math.tan(tilt) + 20});
+  assert.ok(edge.length > 100); assert.equal(edge.uncertainty, null); assert.equal(edge.low, null); assert.equal(edge.high, null);
+});
+test('planar areas report extrapolation and a tap-error interval', () => {
+  const far = P.measureArea(floorCal, [floorPoint(-.5,5), floorPoint(.5,5), floorPoint(.5,6), floorPoint(-.5,6)]);
+  near(far.area, 1, 1e-9); assert.equal(far.extrapolated, true); assert.ok(far.uncertainty / far.area > .1);
+  const inside = P.measureArea(floorCal, [floorPoint(-.05,1.05), floorPoint(.05,1.05), floorPoint(.05,1.15), floorPoint(-.05,1.15)]);
+  near(inside.area, .01, 1e-9); assert.equal(inside.extrapolated, false); assert.ok(inside.uncertainty / inside.area < .1);
+  fails(() => P.measureArea(floorCal, [floorPoint(0,1.05), floorPoint(.05,1.1), floorPoint(.05,1.05), floorPoint(0,1.1)]), /crosses/);
+});
 test('browser UMD module exposes the same API without CommonJS or external packages', () => {
   const context=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'../web/core/measurement.js'),'utf8'),context);
   assert.equal(typeof context.MeasurementCore.knownTargetRange,'function');assert.equal(typeof context.MeasurementCore.roomFromPoints,'function');

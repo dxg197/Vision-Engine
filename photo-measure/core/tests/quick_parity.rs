@@ -25,10 +25,11 @@ use serde_json::{Number, Value};
 const REL_TOL: f64 = 1e-9;
 const ANGLE_ABS_TOL: f64 = 1e-12;
 
-const FUNCTIONS: [&str; 11] = [
+const FUNCTIONS: [&str; 12] = [
     "calibrateRectangle",
     "mapPoint",
     "measure",
+    "measureArea",
     "polygonArea",
     "knownTargetRange",
     "calibrateFocalFromFrontoparallel",
@@ -82,7 +83,11 @@ fn call_json(function: &str, args: &[Option<Value>]) -> Result<Value, String> {
     match function {
         "calibrateRectangle" => to_value(json::calibrate_rectangle(arg(0), arg(1), arg(2))),
         "mapPoint" => to_value(json::map_point(arg(0), arg(1))),
-        "measure" => to_value(json::measure(arg(0), arg(1), arg(2))),
+        "measure" => match opt(3) {
+            None => to_value(json::measure(arg(0), arg(1), arg(2))),
+            options => to_value(json::measure_with_options(arg(0), arg(1), arg(2), options)),
+        },
+        "measureArea" => to_value(json::measure_area(arg(0), arg(1), opt(2))),
         "polygonArea" => to_value(json::polygon_area(arg(0))),
         "knownTargetRange" => to_value(json::known_target_range(arg(0))),
         "calibrateFocalFromFrontoparallel" => to_value(json::calibrate_focal_from_frontoparallel(arg(0))),
@@ -125,7 +130,21 @@ fn call_typed(function: &str, args: &[Option<Value>]) -> Option<Result<Value, St
             to_value(quick::calibrate_rectangle(&corners, typed(a(1))?, typed(a(2))?))
         }
         "mapPoint" => to_value(quick::map_point(&typed(a(0))?, typed(a(1))?)),
-        "measure" => to_value(quick::measure(&typed(a(0))?, typed(a(1))?, typed(a(2))?)),
+        "measure" => match a(3) {
+            None => to_value(quick::measure(&typed(a(0))?, typed(a(1))?, typed(a(2))?)),
+            Some(options) => {
+                let sigma: f64 = typed(options.get("sigmaPx"))?;
+                to_value(quick::measure_with_sigma(&typed(a(0))?, typed(a(1))?, typed(a(2))?, sigma))
+            }
+        },
+        "measureArea" => {
+            let points: Vec<quick::Point2> = typed(a(1))?;
+            let sigma: Option<f64> = match a(2) {
+                None => None,
+                Some(options) => Some(typed(options.get("sigmaPx"))?),
+            };
+            to_value(quick::measure_area(&typed(a(0))?, &points, sigma))
+        }
         "polygonArea" => {
             let points: Vec<quick::Point2> = typed(a(0))?;
             to_value(quick::polygon_area(&points))

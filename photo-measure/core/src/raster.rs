@@ -27,12 +27,12 @@ impl Raster {
     }
 }
 
-/// OpenCV `cvtColor(RGB2GRAY)` for 8-bit input: fixed-point BT.601 weights,
-/// rounded, so values match OpenCV exactly.
+/// OpenCV 4.x `cvtColor(RGB2GRAY)` for 8-bit input: 15-bit fixed-point BT.601
+/// weights, rounded; verified equal to OpenCV on all 2^24 colours.
 pub fn rgb_to_gray(rgb: &[u8], width: usize, height: usize) -> Vec<u8> {
     assert_eq!(rgb.len(), width * height * 3);
     rgb.chunks_exact(3)
-        .map(|p| ((p[0] as u32 * 4899 + p[1] as u32 * 9617 + p[2] as u32 * 1868 + 8192) >> 14) as u8)
+        .map(|p| ((p[0] as u32 * 9798 + p[1] as u32 * 19235 + p[2] as u32 * 3735 + 16384) >> 15) as u8)
         .collect()
 }
 

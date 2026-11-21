@@ -42,8 +42,8 @@ pub use measurement::{
     MIN_DEPRESSION_DEG, MIN_REFERENCE_SPAN_PX,
 };
 pub use planar::{
-    calibrate_rectangle, map_point, measure, polygon_area, Calibration, PlanarMeasurement,
-    Point2,
+    calibrate_rectangle, map_point, measure, measure_area, measure_with_sigma, polygon_area,
+    Calibration, PlanarArea, PlanarMeasurement, Point2, DEFAULT_TAP_SIGMA_PX,
 };
 
 /// A rejected input. `message` is the same user-facing text the JavaScript

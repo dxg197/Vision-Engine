@@ -12,6 +12,11 @@ use nalgebra::{DMatrix, DVector, Matrix2x3, Matrix3, Matrix3x6, Matrix6, Rotatio
 
 use crate::geometry::{Intrinsics, Pose};
 
+/// Below this initial image error the AR poses are left as they are.
+pub const MIN_INITIAL_RMSE_PX: f64 = 0.5;
+/// Refinement must cut the image error by at least this fraction.
+pub const MIN_RELATIVE_GAIN: f64 = 0.2;
+
 /// AR pose uncertainty assumed by the prior. Deliberately weak: it fixes
 /// scale and gauge and keeps the solution near the AR poses, while the
 /// features decide the relative poses.
@@ -291,7 +296,14 @@ pub fn refine_poses(cams: &[Camera], tracks: &[Track], prior: &PosePrior) -> Out
         max_center_correction_m: max_c, max_rotation_correction_deg: max_r,
         points: selected.len(), observations: n_obs,
     };
-    if !final_rmse.is_finite() || final_rmse >= initial_rmse * 0.995 {
+    // Accept only a real gain: poses that already explain the images to
+    // sub-pixel level are kept (a 1% "improvement" there fits noise and made
+    // exact poses worse), and the error must fall by at least 20%.
+    if initial_rmse < MIN_INITIAL_RMSE_PX {
+        out.reason = "ar_poses_already_consistent";
+        return out;
+    }
+    if !final_rmse.is_finite() || final_rmse > initial_rmse * (1.0 - MIN_RELATIVE_GAIN) {
         return out;
     }
     // A correction far beyond the assumed AR uncertainty means the AR poses and

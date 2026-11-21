@@ -87,6 +87,14 @@ final class ARMeasureViewController: UIViewController, ARSCNViewDelegate, ARSess
         let query = frame.raycastQuery(from: CGPoint(x: 0.5, y: 0.5), allowing: .existingPlaneGeometry, alignment: mode == "room" ? .horizontal : .any)
         guard let hit = sceneView.session.raycast(query).first else { status.text = "No detected surface at the cross. Move the phone to reveal texture, then try again."; return }
         let point = hit.worldTransform.columns.3
+        if mode == "room" {
+            // Horizontal plane hits include ceilings and table undersides. Floor corners
+            // must lie on an upward-facing plane below the camera.
+            guard let plane = hit.anchor as? ARPlaneAnchor, plane.transform.columns.1.y > 0.9,
+                  point.y < frame.camera.transform.columns.3.y else {
+                status.text = "That surface is not a floor below the camera. Aim the cross at the floor, then try again."; return
+            }
+        }
         if let previous = anchors.last, simd_distance(SIMD3<Float>(point.x,point.y,point.z), SIMD3<Float>(previous.transform.columns.3.x,previous.transform.columns.3.y,previous.transform.columns.3.z)) < 0.005 {
             status.text = "That point is too close to the previous point."; return
         }

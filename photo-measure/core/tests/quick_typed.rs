@@ -198,6 +198,8 @@ fn hostile_inputs_never_panic() {
         let _ = json::map_point(&v[0], &v[1]);
         let _ = json::measure(&v[0], &v[1], &v[2]);
         let _ = json::polygon_area(&v[0]);
+        let _ = json::measure_with_options(&v[0], &v[1], &v[2], Some(&v[3]));
+        let _ = json::measure_area(&v[0], &v[1], Some(&v[2]));
         let _ = json::known_target_range(&v[0]);
         let _ = json::calibrate_focal_from_frontoparallel(&v[0]);
         let _ = json::ground_range(&v[0]);
@@ -215,6 +217,7 @@ fn hostile_inputs_never_panic() {
         let cal = quick::Calibration { matrix: (0..9).map(|_| g.f64()).collect(), corners: pts.clone(), width: 1.0, height: 1.0 };
         let _ = quick::measure(&cal, p2(g.f64(), g.f64()), p2(g.f64(), g.f64()));
         let _ = quick::polygon_area(&pts);
+        let _ = quick::measure_area(&cal, &pts, None);
         let p: Vec<Point3> = (0..g.next() % 8).map(|_| p3(g.f64(), g.f64() * 1e-3, g.f64())).collect();
         let _ = quick::room_from_points(&p, &Default::default());
         if p.len() >= 4 {
@@ -222,4 +225,46 @@ fn hostile_inputs_never_panic() {
         }
         let _ = quick::ground_range(&quick::GroundRangeInput { camera_height_m: g.f64(), depression_deg: g.f64(), height_uncertainty_m: Some(g.f64()), angle_uncertainty_deg: Some(g.f64()) });
     }
+}
+
+/// Floor scene from the review: 4032x3024 photo, camera 1.4 m high tilted
+/// 35 degrees down, f = 3000 px, A4 reference 1 m ahead.
+fn floor_scene() -> (quick::Calibration, impl Fn(f64, f64) -> Point2) {
+    let (f, cx, cy, h, t) = (3000.0, 2016.0, 1512.0, 1.4, 35f64.to_radians());
+    let project = move |x: f64, y: f64| {
+        let zc = y * t.cos() + h * t.sin();
+        let yc = -y * t.sin() + h * t.cos();
+        p2(cx + f * x / zc, cy + f * yc / zc)
+    };
+    let (w, l) = (0.21, 0.297);
+    let corners = [project(-w / 2.0, 1.0), project(w / 2.0, 1.0), project(w / 2.0, 1.0 + l), project(-w / 2.0, 1.0 + l)];
+    (quick::calibrate_rectangle(&corners, w, l).unwrap(), project)
+}
+
+#[test]
+fn far_planar_measurements_carry_a_wide_interval() {
+    let (cal, project) = floor_scene();
+    let far = quick::measure(&cal, project(-0.5, 6.0), project(0.5, 6.0)).unwrap();
+    assert!((far.length - 1.0).abs() < 1e-9 && far.extrapolated);
+    let u = far.uncertainty.unwrap();
+    assert!(u / far.length > 0.1, "relative uncertainty {}", u / far.length);
+    assert_eq!((far.low, far.high), (Some(far.length - u), Some(far.length + u)));
+    let near = quick::measure(&cal, project(-0.1, 1.1), project(0.1, 1.1)).unwrap();
+    assert!(near.uncertainty.unwrap() / near.length < 0.02);
+    let exact = quick::measure_with_sigma(&cal, project(-0.1, 1.1), project(0.1, 1.1), 0.0).unwrap();
+    assert_eq!(exact.uncertainty, Some(0.0));
+    assert_eq!(err(quick::measure_with_sigma(&cal, project(0.0, 1.1), project(0.1, 1.1), -1.0)), "Tap uncertainty must be a finite, nonnegative number of pixels.");
+    let area = quick::measure_area(&cal, &[project(-0.5, 5.0), project(0.5, 5.0), project(0.5, 6.0), project(-0.5, 6.0)], None).unwrap();
+    assert!((area.area - 1.0).abs() < 1e-9 && area.extrapolated);
+    assert!(area.uncertainty.unwrap() / area.area > 0.1);
+}
+
+#[test]
+fn polygon_area_rejects_degenerate_and_crossing_outlines() {
+    let pts = |c: &[(f64, f64)]| c.iter().map(|&(x, y)| p2(x, y)).collect::<Vec<_>>();
+    assert_eq!(err(quick::polygon_area(&pts(&[(0.0, 0.0), (2.0, 1.0), (2.0, 0.0), (0.0, 1.0)]))), "The outline crosses or touches itself. Select corners in order around the boundary.");
+    assert_eq!(err(quick::polygon_area(&pts(&[(0.0, 0.0), (1.0, 1.0)]))), "Select between 3 and 1000 outline corners, in order around the shape.");
+    assert_eq!(err(quick::polygon_area(&pts(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0)]))), "Outline corners must be distinct. Do not repeat the first corner at the end.");
+    assert_eq!(err(quick::polygon_area(&pts(&[(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]))), "The outline doubles back on itself. Select corners in boundary order.");
+    assert_eq!(quick::polygon_area(&pts(&[(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)])).unwrap(), 2.0);
 }

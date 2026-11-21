@@ -89,6 +89,9 @@ struct Prepared {
     raster_sha256: String,
     pose_refined: bool,
     markers: Vec<Detection>,
+    /// RGB at each keypoint (nearest pixel); the frame's pixels are released
+    /// after preparation to bound memory on phones.
+    colors: Vec<[u8; 3]>,
 }
 
 fn validate(frames: &[Frame], options: &Options) -> Result<(), InputError> {
@@ -506,10 +509,7 @@ fn triangulate_all(prepared: &[Prepared], tracks: &[Vec<(usize, usize)>], option
                     if f.pose.is_none() || !kept.contains(&f.frame_id) { continue }
                     let px = f.keypoints[ki];
                     observations.push((f.frame_id, px));
-                    let x = (px.x.round() as isize).clamp(0, f.frame.width as isize - 1) as usize;
-                    let y = (px.y.round() as isize).clamp(0, f.frame.height as isize - 1) as usize;
-                    let o = (y * f.frame.width as usize + x) * 3;
-                    for c in 0..3 { colors[c].push(f.frame.rgb[o + c] as f64) }
+                    for c in 0..3 { colors[c].push(f.colors[ki][c] as f64) }
                 }
                 let color = [0, 1, 2].map(|c| median(&mut colors[c]) as u8);
                 points.push(Point { id: format!("p{index}"), xyz: t.point, observations,
@@ -549,16 +549,29 @@ pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, opt
         let gray = rgb_to_gray(&frame.rgb, w, h);
         let features = detect_and_compute(&gray, w, h, &sift);
         let markers = if reference.is_some() { marker::detect(&gray, w, h) } else { Vec::new() };
+        let sharpness = laplacian_variance(&gray, w, h);
+        drop(gray);
+        let colors = features.keypoints.iter().map(|k| {
+            let x = ((k.x as f64).round() as isize).clamp(0, w as isize - 1) as usize;
+            let y = ((k.y as f64).round() as isize).clamp(0, h as isize - 1) as usize;
+            let o = (y * w + x) * 3;
+            [frame.rgb[o], frame.rgb[o + 1], frame.rgb[o + 2]]
+        }).collect();
+        let raster_sha256 = sha256_hex(&frame.rgb);
+        let mut frame = frame;
+        frame.rgb = Vec::new();
         let keypoints = features.keypoints.iter().map(|k| Vector2::new(k.x as f64, k.y as f64)).collect();
         prepared.push(Prepared {
-            frame_id: frame.frame_index, sharpness: laplacian_variance(&gray, w, h),
-            raster_sha256: sha256_hex(&frame.rgb), pose_refined: false, pose, keypoints, features, frame, markers,
+            frame_id: frame.frame_index, sharpness,
+            raster_sha256, pose_refined: false, pose, keypoints, features, frame, markers, colors,
         });
     }
     let cache = MatchCache { frames: &prepared, ratio: options.match_ratio, cache: Default::default() };
     let motion = rotation_explanation(&cache);
-    let (tracks, match_count, pair_count) = build_tracks(&cache);
-    drop(cache);
+    let (mut tracks, mut match_count, pair_count) = build_tracks(&cache);
+    // Raw (pre-epipolar) matches do not depend on poses: keep them so tracks
+    // can be rebuilt with refined poses without matching again.
+    let raw_matches = cache.cache.into_inner();
     let mut prepared = prepared;
     let translation_observed = motion["translation_observed"] == true;
     let (mut points, mut rejected) = if translation_observed {
@@ -590,6 +603,15 @@ pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, opt
                 prepared[i].pose = Some(out.poses[k]);
                 prepared[i].pose_refined = true;
             }
+            // The epipolar gate used the unrefined AR poses (0.5 deg is ~5 px at
+            // f=600, twice the gate), discarding true matches: rebuild tracks.
+            let cache = MatchCache { frames: &prepared, ratio: options.match_ratio,
+                                     cache: std::cell::RefCell::new(raw_matches) };
+            let (rebuilt, count, _) = build_tracks(&cache);
+            drop(cache);
+            refinement["tracks_before_rebuild"] = tracks.len().into();
+            refinement["tracks_after_rebuild"] = rebuilt.len().into();
+            (tracks, match_count) = (rebuilt, count);
             (points, rejected) = triangulate_all(&prepared, &tracks, options);
         }
     }
@@ -689,6 +711,8 @@ pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, opt
 /// Request schema shared by the phone shells (pixels passed alongside) and
 /// the command-line tool (pixels loaded from `image` paths).
 pub const REQUEST_SCHEMA: &str = "photo-measure-reconstruct-request/1";
+/// Capture folder manifest written by the iOS/Android shells.
+pub const CAPTURE_SCHEMA: &str = "diamond-spatial-capture/1";
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -713,17 +737,58 @@ pub struct RequestFrame {
     pub image: Option<String>,
     pub intrinsics: Intrinsics,
     pub world_from_camera: Option<[[f64; 4]; 4]>,
-    /// ARKit/ARCore tracking state; anything but "normal" drops the pose.
+    /// ARKit/ARCore tracking state; anything but "normal" or "tracking" drops the pose.
     pub tracking_state: String,
 }
 
 impl Request {
     pub fn parse(json: &str) -> Result<Request, InputError> {
-        let request: Request = serde_json::from_str(json).map_err(|e| InputError(format!("invalid request: {e}")))?;
+        let value: Value = serde_json::from_str(json).map_err(|e| InputError(format!("invalid request: {e}")))?;
+        if value.get("schema_version").and_then(Value::as_str) == Some(CAPTURE_SCHEMA) {
+            return Request::from_capture_manifest(&value);
+        }
+        let request: Request = serde_json::from_value(value).map_err(|e| InputError(format!("invalid request: {e}")))?;
         if request.schema_version != REQUEST_SCHEMA {
             return Err(InputError(format!("unsupported request schema; expected {REQUEST_SCHEMA}")));
         }
         Ok(request)
+    }
+
+    /// Read a phone shell's capture folder manifest (`diamond-spatial-capture/1`,
+    /// as checked by the Python `spatial_capture.load_capture`). Frame `file`
+    /// names become `image` paths relative to the manifest; extra provenance
+    /// fields are ignored here.
+    pub fn from_capture_manifest(m: &Value) -> Result<Request, InputError> {
+        let fail = |msg: &str| Err(InputError(format!("capture manifest: {msg}")));
+        let text = |k: &str| m.get(k).and_then(Value::as_str);
+        if !matches!(text("pose_source"), Some("arkit" | "arcore")) {
+            return fail("pose_source must be arkit or arcore");
+        }
+        if text("units") != Some("m") || text("coordinate_convention") != Some("opencv_camera_to_world")
+            || text("raster_orientation") != Some("native_camera_pixels") {
+            return fail("expected metres, opencv_camera_to_world poses and native camera pixels");
+        }
+        let Some(session) = text("session_id").filter(|s| !s.is_empty() && s.len() <= 100) else {
+            return fail("session_id is missing");
+        };
+        let Some(entries) = m.get("frames").and_then(Value::as_array) else { return fail("frames are missing") };
+        let mut frames = Vec::with_capacity(entries.len());
+        for e in entries {
+            if e.get("orientation_normalized") != Some(&Value::Bool(true)) {
+                return fail("every frame must be in native camera orientation");
+            }
+            let field = |k: &str| e.get(k).cloned().unwrap_or(Value::Null);
+            let file = e.get("file").and_then(Value::as_str)
+                .filter(|f| !f.is_empty() && !f.contains('/') && !f.contains('\\') && *f != "." && *f != "..");
+            let Some(file) = file else { return fail("frame file must be a plain file name") };
+            let frame = json!({"frame_index": field("frame_index"), "timestamp_s": field("timestamp_s"),
+                "image": file, "intrinsics": field("intrinsics"), "world_from_camera": field("world_from_camera"),
+                "tracking_state": field("tracking_state")});
+            frames.push(serde_json::from_value::<RequestFrame>(frame)
+                .map_err(|err| InputError(format!("capture manifest frame: {err}")))?);
+        }
+        Ok(Request { schema_version: REQUEST_SCHEMA.into(), world_id: format!("capture:{session}"),
+                     options: None, reference: None, frames })
     }
 
     /// Pair the request's frames with RGB8 pixels (same order) and run.
@@ -734,10 +799,51 @@ impl Request {
         let frames = self.frames.into_iter().zip(pixels).map(|(f, rgb)| Frame {
             frame_index: f.frame_index, timestamp_s: f.timestamp_s,
             width: f.intrinsics.width, height: f.intrinsics.height, rgb,
-            world_from_camera: if f.tracking_state == "normal" { f.world_from_camera } else { None },
+            // ARKit reports "normal", ARCore "tracking" (as the Python loader accepts).
+            world_from_camera: if matches!(f.tracking_state.as_str(), "normal" | "tracking") { f.world_from_camera } else { None },
             intrinsics: f.intrinsics,
         }).collect();
         reconstruct_native_with_reference(frames, &self.world_id, &self.options.unwrap_or_default(),
                                           self.reference.as_ref())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(file: &str, tracking: &str) -> Value {
+        json!({"schema_version": CAPTURE_SCHEMA, "session_id": "s1", "pose_source": "arkit", "units": "m",
+               "coordinate_convention": "opencv_camera_to_world", "raster_orientation": "native_camera_pixels",
+               "accuracy_validated": false,
+               "frames": [{"file": file, "frame_index": 0, "timestamp_s": 0.5, "sha256": "ab", "camera_timestamp_s": 9.0,
+                           "source_width": 1920, "source_height": 1440, "crop_left": 320, "crop_top": 80,
+                           "display_rotation_degrees": 90, "orientation_normalized": true, "tracking_state": tracking,
+                           "intrinsics": {"fx": 1400.0, "fy": 1400.0, "cx": 640.0, "cy": 640.0, "width": 1280, "height": 1280},
+                           "world_from_camera": [[1.0, 0.0, 0.0, 0.0], [0.0, -1.0, 0.0, 0.0], [0.0, 0.0, -1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]}]})
+    }
+
+    #[test]
+    fn capture_manifest_becomes_a_request() {
+        let r = Request::parse(&manifest("frame-000.jpg", "normal").to_string()).unwrap();
+        assert_eq!(r.world_id, "capture:s1");
+        assert_eq!(r.frames[0].image.as_deref(), Some("frame-000.jpg"));
+        assert_eq!(r.frames[0].intrinsics.width, 1280);
+    }
+
+    #[test]
+    fn capture_manifest_rejects_paths_and_bad_conventions() {
+        assert!(Request::parse(&manifest("../etc/passwd", "normal").to_string()).is_err());
+        let mut m = manifest("f.jpg", "normal");
+        m["coordinate_convention"] = "arkit".into();
+        assert!(Request::parse(&m.to_string()).is_err());
+    }
+
+    #[test]
+    fn invalid_pose_tolerance_is_element_wise_like_python() {
+        // Off-diagonal 3e-6: max |R^T R - I| ~ 6e-6 < 1e-5 (accepted by numpy.allclose).
+        let e = 3e-6;
+        let rows = [[1.0, e, 0.0, 0.0], [e, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+        assert!(Pose::from_rows(&rows).is_ok());
     }
 }

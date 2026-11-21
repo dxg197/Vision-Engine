@@ -88,7 +88,8 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
         out["views"] = used.len().into();
         return out;
     }
-    let solve = |subset: &[&(&View, &Pose, &Detection)]| -> Result<(f64, f64, f64, f64), &'static str> {
+    type Solved = (f64, f64, f64, f64, Vec<i64>);
+    let solve = |subset: &[&(&View, &Pose, &Detection)]| -> Result<Solved, &'static str> {
         let mut corners = Vec::with_capacity(4);
         for k in 0..4 {
             let obs: Vec<Observation> = subset.iter().map(|(v, pose, d)| Observation {
@@ -102,11 +103,14 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
             .chain([(p[0] - p[2]).norm() / 2f64.sqrt(), (p[1] - p[3]).norm() / 2f64.sqrt()]).collect();
         let mean = estimates.iter().sum::<f64>() / 6.0;
         let spread = estimates.iter().map(|e| (e / mean - 1.0).abs()).fold(0.0, f64::max);
+        // Views every corner's triangulation kept (outlier views are pruned).
+        let kept: Vec<i64> = subset.iter().map(|(v, ..)| v.frame_id)
+            .filter(|id| corners.iter().all(|t| t.frame_ids.contains(id))).collect();
         Ok((mean, spread, corners.iter().map(|t| t.max_parallax_deg).fold(f64::MAX, f64::min),
-            corners.iter().map(|t| t.reprojection_rmse_px).fold(0.0, f64::max)))
+            corners.iter().map(|t| t.reprojection_rmse_px).fold(0.0, f64::max), kept))
     };
     let all: Vec<&(&View, &Pose, &Detection)> = used.iter().collect();
-    let (mean, spread, parallax, rmse) = match solve(&all) {
+    let (mean, spread, parallax, rmse, kept) = match solve(&all) {
         Ok(v) => v,
         Err(e) => {
             let mut out = base("not_checked", "reference_corner_not_triangulated");
@@ -118,6 +122,7 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
     let ratio = mean / reference.side_length_m;
     // Uncertainty: the AR prior's common-scale term plus a leave-one-view-out
     // (jackknife) term for per-view detection and pose noise.
+    let used: Vec<_> = used.iter().filter(|(v, ..)| kept.contains(&v.frame_id)).collect();
     let centres: Vec<_> = used.iter().map(|(_, pose, _)| pose.center()).collect();
     let centroid = centres.iter().sum::<nalgebra::Vector3<f64>>() / centres.len() as f64;
     let moment = centres.iter().map(|c| (c - centroid).norm_squared()).sum::<f64>().sqrt();
@@ -126,22 +131,27 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
     let mut leave_out = Vec::new();
     if n >= 3 {
         for skip in 0..n {
-            let subset: Vec<_> = used.iter().enumerate().filter(|(i, _)| *i != skip).map(|(_, u)| u).collect();
+            let subset: Vec<_> = used.iter().enumerate().filter(|(i, _)| *i != skip).map(|(_, u)| *u).collect();
             if let Ok((m, ..)) = solve(&subset) {
                 leave_out.push(m / reference.side_length_m);
             }
         }
     }
-    let sigma_jackknife = if leave_out.len() == n && n >= 3 {
+    // Without a complete jackknife the per-view noise is unknown; a bound from
+    // the prior term alone could raise a false alarm, so do not judge.
+    let jackknife_available = n >= 3 && leave_out.len() == n;
+    let sigma_jackknife = if jackknife_available {
         let mean_lo = leave_out.iter().sum::<f64>() / n as f64;
         ((n - 1) as f64 / n as f64 * leave_out.iter().map(|r| (r - mean_lo).powi(2)).sum::<f64>()).sqrt()
     } else {
-        0.0
+        f64::NAN
     };
     let sigma = (sigma_gauge.powi(2) + sigma_jackknife.powi(2)).sqrt();
     let bound = (3.0 * sigma).max(SCALE_TOLERANCE);
     let mut out = if spread > MAX_SHAPE_SPREAD {
         base("not_checked", "reference_shape_inconsistent")
+    } else if !jackknife_available {
+        base("not_checked", "too_few_marker_views_to_estimate_uncertainty")
     } else if bound > MAX_VERIFIABLE_BOUND {
         base("not_checked", "camera_sweep_too_short_for_scale_check")
     } else if (ratio - 1.0).abs() > bound {
@@ -154,9 +164,9 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
     out["ar_to_reference_ratio"] = ratio.into();
     out["ratio_sigma"] = sigma.into();
     out["ratio_sigma_ar_prior"] = sigma_gauge.into();
-    out["ratio_sigma_jackknife"] = sigma_jackknife.into();
+    out["ratio_sigma_jackknife"] = if jackknife_available { sigma_jackknife.into() } else { Value::Null };
     // The check verifies scale only to within this relative bound.
-    out["verified_within"] = bound.into();
+    out["verified_within"] = if jackknife_available { bound.into() } else { Value::Null };
     out["shape_spread"] = spread.into();
     out["corner_parallax_deg"] = parallax.into();
     out["corner_reprojection_rmse_px"] = rmse.into();

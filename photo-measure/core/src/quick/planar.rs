@@ -9,6 +9,9 @@ pub const MIN_EDGE_PIXELS: f64 = 8.0;
 pub const MIN_AREA_PIXELS: f64 = 100.0;
 pub const MIN_CORNER_SINE: f64 = 0.01;
 pub const HORIZON_TOLERANCE: f64 = 1e-5;
+pub const MAX_POLYGON_POINTS: usize = 1000;
+/// Default tap (placement) uncertainty, in image pixels, for each selected point.
+pub const DEFAULT_TAP_SIGMA_PX: f64 = 1.5;
 
 const MSG_POINT: &str = "Choose a valid point inside the photo.";
 const MSG_REFERENCE: &str = "Choose a valid reference rectangle first.";
@@ -32,11 +35,29 @@ pub struct Calibration {
 }
 
 /// Result of [`measure`]. `extrapolated` is true when either endpoint lies
-/// outside the reference quadrilateral; it is not an error bound.
+/// outside the reference quadrilateral. `uncertainty` is the first-order
+/// propagation of a tap error of `sigma_px` pixels on every corner and
+/// endpoint (see [`measure_with_sigma`]), with `low`/`high` the interval
+/// `[max(0, length - uncertainty), length + uncertainty]`; all three are
+/// `None` when a shifted input can no longer be measured (unbounded).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlanarMeasurement {
     pub length: f64,
     pub extrapolated: bool,
+    pub uncertainty: Option<f64>,
+    pub low: Option<f64>,
+    pub high: Option<f64>,
+}
+
+/// Result of [`measure_area`]: like [`PlanarMeasurement`] for an outline's
+/// area on the reference plane.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlanarArea {
+    pub area: f64,
+    pub extrapolated: bool,
+    pub uncertainty: Option<f64>,
+    pub low: Option<f64>,
+    pub high: Option<f64>,
 }
 
 fn point(p: Point2) -> QuickResult<Point2> {
@@ -60,13 +81,91 @@ fn signed_area(points: &[Point2]) -> f64 {
     twice_area / 2.0
 }
 
-/// Shoelace area of an ordered polygon (`polygonArea`). Fewer than three
-/// points give 0. The caller must supply a simple, correctly ordered polygon.
-pub fn polygon_area(points: &[Point2]) -> QuickResult<f64> {
-    let pts = points.iter().map(|p| point(*p)).collect::<QuickResult<Vec<_>>>()?;
-    let result = signed_area(&pts).abs();
+/// Shoelace area without shape checks (the reference quad is validated
+/// separately).
+fn shoelace_area(pts: &[Point2]) -> QuickResult<f64> {
+    let result = signed_area(pts).abs();
     if !result.is_finite() {
         return fail("The polygon coordinates are too large.");
+    }
+    Ok(result)
+}
+
+fn cross2(a: Point2, b: Point2, c: Point2) -> f64 {
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+}
+
+/// Same test as `roomFromPoints`, on the x/y plane.
+fn segments_intersect(a: Point2, b: Point2, c: Point2, d: Point2, eps_distance: f64, eps_area: f64) -> bool {
+    let orient = |value: f64| if value.abs() <= eps_area { 0.0 } else { js::sign(value) };
+    let p = orient(cross2(a, b, c));
+    let q = orient(cross2(a, b, d));
+    let r = orient(cross2(c, d, a));
+    let s = orient(cross2(c, d, b));
+    if p * q < 0.0 && r * s < 0.0 {
+        return true;
+    }
+    let on_segment = |u: Point2, v: Point2, t: Point2| {
+        t.x >= js::min([u.x, v.x]) - eps_distance
+            && t.x <= js::max([u.x, v.x]) + eps_distance
+            && t.y >= js::min([u.y, v.y]) - eps_distance
+            && t.y <= js::max([u.y, v.y]) + eps_distance
+    };
+    (!js::truthy(p) && on_segment(a, b, c))
+        || (!js::truthy(q) && on_segment(a, b, d))
+        || (!js::truthy(r) && on_segment(c, d, a))
+        || (!js::truthy(s) && on_segment(c, d, b))
+}
+
+/// Area of a simple polygon given in boundary order (`polygonArea`).
+/// Between 3 and [`MAX_POLYGON_POINTS`] distinct corners are required;
+/// repeated, folded and self-crossing outlines are rejected.
+pub fn polygon_area(points: &[Point2]) -> QuickResult<f64> {
+    let pts = points.iter().map(|p| point(*p)).collect::<QuickResult<Vec<_>>>()?;
+    if pts.len() < 3 || pts.len() > MAX_POLYGON_POINTS {
+        return fail("Select between 3 and 1000 outline corners, in order around the shape.");
+    }
+    let origin = pts[0];
+    let local: Vec<Point2> = pts.iter().map(|p| Point2 { x: p.x - origin.x, y: p.y - origin.y }).collect();
+    let span = js::max(local.iter().map(|p| js::hypot(&[p.x, p.y])));
+    if !span.is_finite() {
+        return fail("The polygon coordinates are too large.");
+    }
+    if span == 0.0 {
+        return fail("The outline has no measurable size.");
+    }
+    let eps_distance = 1e-10 * js::max([1.0, span]);
+    let eps_area = eps_distance * span;
+    let n = local.len();
+    for i in 0..n {
+        for j in i + 1..n {
+            if js::hypot(&[local[i].x - local[j].x, local[i].y - local[j].y]) <= eps_distance {
+                return fail("Outline corners must be distinct. Do not repeat the first corner at the end.");
+            }
+        }
+        let previous = local[(i + n - 1) % n];
+        let current = local[i];
+        let next = local[(i + 1) % n];
+        let turn = cross2(previous, current, next);
+        let forward_dot =
+            (current.x - previous.x) * (next.x - current.x) + (current.y - previous.y) * (next.y - current.y);
+        if turn.abs() <= eps_area && forward_dot < 0.0 {
+            return fail("The outline doubles back on itself. Select corners in boundary order.");
+        }
+    }
+    for i in 0..n {
+        for j in i + 1..n {
+            if j == i + 1 || (i == 0 && j == n - 1) {
+                continue;
+            }
+            if segments_intersect(local[i], local[(i + 1) % n], local[j], local[(j + 1) % n], eps_distance, eps_area) {
+                return fail("The outline crosses or touches itself. Select corners in order around the boundary.");
+            }
+        }
+    }
+    let result = shoelace_area(&pts)?;
+    if !(result > eps_area) {
+        return fail("The outline has zero or numerically unstable area.");
     }
     Ok(result)
 }
@@ -103,7 +202,7 @@ fn validate_quad(corners: &[Point2]) -> QuickResult<[Point2; 4]> {
         }
         turn_sign = sign;
     }
-    if polygon_area(&pts)? < MIN_AREA_PIXELS {
+    if shoelace_area(&pts)? < MIN_AREA_PIXELS {
         return fail("The reference covers too little of the photo. Use a larger reference or move closer.");
     }
     Ok(pts)
@@ -268,32 +367,164 @@ fn inside_convex_quad(corners: &[Point2], p: Point2) -> bool {
     true
 }
 
+/// `tapSigma(options)`: `None` is the default.
+pub(crate) fn tap_sigma(sigma_px: Option<f64>) -> QuickResult<f64> {
+    let sigma = sigma_px.unwrap_or(DEFAULT_TAP_SIGMA_PX);
+    if !sigma.is_finite() || sigma < 0.0 {
+        return fail("Tap uncertainty must be a finite, nonnegative number of pixels.");
+    }
+    Ok(sigma)
+}
+
+/// `propagate`: first-order propagation of tap error. Each image coordinate
+/// (the four reference corners, then each measured point) is shifted by
+/// -sigma and +sigma on its own; the larger change of the result per
+/// coordinate is combined in quadrature. `None` when a shifted input can no
+/// longer be calibrated or measured.
+fn propagate(
+    calibration: &Calibration,
+    points: &[Point2],
+    mapped: &[Point2],
+    sigma: f64,
+    value: fn(&[Point2]) -> QuickResult<f64>,
+    nominal: f64,
+) -> Option<f64> {
+    let shifted_value = |pts: &[Point2]| -> QuickResult<f64> {
+        let v = value(pts)?;
+        if !v.is_finite() {
+            return fail("unbounded");
+        }
+        Ok((v - nominal).abs())
+    };
+    let run = || -> QuickResult<Vec<f64>> {
+        let mut deviations = Vec::with_capacity(8 + 2 * points.len());
+        for i in 0..4 {
+            for axis in 0..2 {
+                let mut worst = 0.0;
+                for sign in [-1.0, 1.0] {
+                    let mut corners: Vec<Point2> = calibration.corners.clone();
+                    if axis == 0 {
+                        corners[i].x += sign * sigma;
+                    } else {
+                        corners[i].y += sign * sigma;
+                    }
+                    let shifted = calibrate_rectangle(&corners, calibration.width, calibration.height)?;
+                    let pts = points.iter().map(|p| map_point(&shifted, *p)).collect::<QuickResult<Vec<_>>>()?;
+                    worst = js::max([worst, shifted_value(&pts)?]);
+                }
+                deviations.push(worst);
+            }
+        }
+        for i in 0..points.len() {
+            for axis in 0..2 {
+                let mut worst = 0.0;
+                for sign in [-1.0, 1.0] {
+                    let mut p = points[i];
+                    if axis == 0 {
+                        p.x += sign * sigma;
+                    } else {
+                        p.y += sign * sigma;
+                    }
+                    let mut pts = mapped.to_vec();
+                    pts[i] = map_point(calibration, p)?;
+                    worst = js::max([worst, shifted_value(&pts)?]);
+                }
+                deviations.push(worst);
+            }
+        }
+        Ok(deviations)
+    };
+    let deviations = run().ok()?;
+    let uncertainty = js::hypot(&deviations);
+    uncertainty.is_finite().then_some(uncertainty)
+}
+
+/// `withInterval`: `(uncertainty, low, high)`.
+fn interval(value: f64, uncertainty: Option<f64>) -> (Option<f64>, Option<f64>, Option<f64>) {
+    match uncertainty {
+        None => (None, None, None),
+        Some(u) => (Some(u), Some(js::max([0.0, value - u])), Some(value + u)),
+    }
+}
+
+fn segment_length(pts: &[Point2]) -> QuickResult<f64> {
+    Ok(js::hypot(&[pts[1].x - pts[0].x, pts[1].y - pts[0].y]))
+}
+
 /// Physical distance between two image points on the reference plane
-/// (`measure`).
+/// (`measure`), with the default tap uncertainty of
+/// [`DEFAULT_TAP_SIGMA_PX`] pixels.
 pub fn measure(calibration: &Calibration, a: Point2, b: Point2) -> QuickResult<PlanarMeasurement> {
-    measure_impl(calibration, a, b, true)
+    measure_impl(calibration, a, b, true, None)
+}
+
+/// [`measure`] with an explicit tap uncertainty in pixels
+/// (`measure(calibration, a, b, {sigmaPx})`).
+pub fn measure_with_sigma(
+    calibration: &Calibration,
+    a: Point2,
+    b: Point2,
+    sigma_px: f64,
+) -> QuickResult<PlanarMeasurement> {
+    measure_impl(calibration, a, b, true, Some(sigma_px))
 }
 
 /// `corners_readable` is false when a JSON calibration had a `null` corner,
-/// on which the JavaScript crashes with a TypeError after mapping.
+/// on which the JavaScript crashes with a TypeError after the length check.
 pub(crate) fn measure_impl(
     calibration: &Calibration,
     a: Point2,
     b: Point2,
     corners_readable: bool,
+    sigma_px: Option<f64>,
 ) -> QuickResult<PlanarMeasurement> {
     let first = map_point(calibration, a)?;
     let second = map_point(calibration, b)?;
-    if calibration.corners.len() != 4 || !corners_readable {
+    if calibration.corners.len() != 4 {
         return Err(QuickError::new(MSG_REFERENCE));
     }
     let length = js::hypot(&[second.x - first.x, second.y - first.y]);
     if !length.is_finite() {
         return fail("This distance cannot be measured reliably.");
     }
-    Ok(PlanarMeasurement {
-        length,
-        extrapolated: !inside_convex_quad(&calibration.corners, a)
-            || !inside_convex_quad(&calibration.corners, b),
-    })
+    if !corners_readable {
+        // The JavaScript throws a TypeError reading the null corner here.
+        return Err(QuickError::new(MSG_REFERENCE));
+    }
+    let extrapolated =
+        !inside_convex_quad(&calibration.corners, a) || !inside_convex_quad(&calibration.corners, b);
+    let sigma = tap_sigma(sigma_px)?;
+    let uncertainty = propagate(calibration, &[a, b], &[first, second], sigma, segment_length, length);
+    let (uncertainty, low, high) = interval(length, uncertainty);
+    Ok(PlanarMeasurement { length, extrapolated, uncertainty, low, high })
+}
+
+/// Area of an image outline on the reference plane (`measureArea`), with the
+/// same extrapolation flag and tap-error interval as [`measure`]. `sigma_px`
+/// `None` uses [`DEFAULT_TAP_SIGMA_PX`].
+pub fn measure_area(calibration: &Calibration, points: &[Point2], sigma_px: Option<f64>) -> QuickResult<PlanarArea> {
+    measure_area_impl(calibration, points, true, sigma_px)
+}
+
+pub(crate) fn measure_area_impl(
+    calibration: &Calibration,
+    points: &[Point2],
+    corners_readable: bool,
+    sigma_px: Option<f64>,
+) -> QuickResult<PlanarArea> {
+    let pts = points.iter().map(|p| point(*p)).collect::<QuickResult<Vec<_>>>()?;
+    let mapped = pts.iter().map(|p| map_point(calibration, *p)).collect::<QuickResult<Vec<_>>>()?;
+    if calibration.corners.len() != 4 {
+        return Err(QuickError::new(MSG_REFERENCE));
+    }
+    let area = polygon_area(&mapped)?;
+    let sigma = tap_sigma(sigma_px)?;
+    if !corners_readable {
+        // The JavaScript throws a TypeError reading the null corner here.
+        return Err(QuickError::new(MSG_REFERENCE));
+    }
+    let extrapolated = pts.iter().any(|p| !inside_convex_quad(&calibration.corners, *p));
+    let uncertainty = propagate(calibration, &pts, &mapped, sigma, shoelace_area, area);
+    let (uncertainty, low, high) = interval(area, uncertainty);
+    Ok(PlanarArea { area, extrapolated, uncertainty, low, high })
 }

@@ -1,6 +1,15 @@
-/* Static local app cache; measurement records stay in the browser's own storage. */
-const CACHE='photo-measure-0.2.0-spatial-capture';
+/* Offline fallback for the local app; measurement records stay in the browser's own storage.
+   Network first: an installed copy picks up app updates whenever the server is reachable and
+   uses the cache only offline. CACHE is stamped by `node scripts/web_asset_hash.cjs --write`. */
+const CACHE='photo-measure-web-e5e286da89d816ef';
 const ASSETS=['./','./index.html','./app.css','./app.js','./icon.svg','./manifest.webmanifest','./core/measurement.js','./core/planar.js','./planar/index.html','./planar/styles.css','./planar/app.js'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('photo-measure-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',event=>{const url=new URL(event.request.url);if(event.request.method!=='GET'||url.origin!==self.location.origin)return;event.respondWith(caches.match(event.request,{ignoreSearch:true}).then(cached=>cached||fetch(event.request)));});
+self.addEventListener('fetch',event=>{
+  const request=event.request,url=new URL(request.url);
+  if(request.method!=='GET'||url.origin!==self.location.origin)return;
+  event.respondWith(fetch(request,{cache:'no-cache'}).then(response=>{
+    if(response.ok&&response.type==='basic'){const copy=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,copy)).catch(()=>{}));}
+    return response;
+  }).catch(()=>caches.match(request,{ignoreSearch:true}).then(cached=>cached||Response.error())));
+});

@@ -95,7 +95,7 @@ python3 scripts/sync_native_assets.py
 node scripts/test.mjs
 ```
 
-Use py -3 for Python commands on Windows when appropriate. The complete tests need Python 3.10 or later for the real Python-to-Node caller. PHOTO_MEASURE_PYTHON can select a different Python executable. When changing assets for an already installed browser cache, update the service-worker cache version or clear that development origin's cache.
+Use py -3 for Python commands on Windows when appropriate. The complete tests need Python 3.10 or later for the real Python-to-Node caller. PHOTO_MEASURE_PYTHON can select a different Python executable. The service worker is network first and falls back to its cache only offline. Its cache name is a content hash of the web assets: after changing anything under web/, run node scripts/web_asset_hash.cjs --write (tests/service-worker.test.cjs fails until you do).
 
 ### Capture coordinate rules
 

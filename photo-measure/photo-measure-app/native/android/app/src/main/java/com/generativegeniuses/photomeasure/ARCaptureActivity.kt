@@ -156,7 +156,7 @@ class ARCaptureActivity : Activity() {
     @Synchronized private fun deliver(payload: JSONObject) {
         if(completed)return
         completed=true
-        runOnUiThread { setResult(RESULT_OK,Intent().putExtra("capture",payload.toString())); finish() }
+        runOnUiThread { if(!isDestroyed) { setResult(RESULT_OK,Intent().putExtra("capture",payload.toString())); finish() } }
     }
     private fun fail(code: String, message: String) = deliver(JSONObject().put("error",JSONObject().put("code",code).put("message",message)))
     private fun report(message: String) { runOnUiThread { if(!completed)status.text=message } }

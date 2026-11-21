@@ -76,6 +76,7 @@ const run = {
   calibrateRectangle: (name, ...a) => record('calibrateRectangle', P.calibrateRectangle, name, a),
   mapPoint: (name, ...a) => record('mapPoint', P.mapPoint, name, a),
   measure: (name, ...a) => record('measure', P.measure, name, a),
+  measureArea: (name, ...a) => record('measureArea', P.measureArea, name, a),
   polygonArea: (name, ...a) => record('polygonArea', P.polygonArea, name, a),
   knownTargetRange: (name, ...a) => record('knownTargetRange', M.knownTargetRange, name, a),
   calibrateFocalFromFrontoparallel: (name, ...a) => record('calibrateFocalFromFrontoparallel', M.calibrateFocalFromFrontoparallel, name, a),
@@ -513,6 +514,68 @@ run.validateCapture('example core-box-capture', readJson('examples/core-box-capt
     if (rand() < 0.3) c.normal = {x: 0, y: uni(0.94, 1.06), z: 0};
     run.validateCapture(`random capture ${i}`, c);
   }
+}
+
+// ------------------------------------- uncertainty and outline validation
+// Appended last so the PRNG stream of the earlier suites is unchanged.
+// measure with explicit tap uncertainty, and measureArea.
+{
+  const cal = P.calibrateRectangle(planarRequest.referenceCorners, planarRequest.referenceWidthM, planarRequest.referenceHeightM);
+  for (const options of [undefined, null, {}, {sigmaPx: 0}, {sigmaPx: 0.5}, {sigmaPx: 3}, {sigmaPx: 1e6}, {sigmaPx: -1}, {sigmaPx: NaN},
+    {sigmaPx: '2'}, {sigmaPx: null}, 5, 'x', [], {other: 1}]) {
+    run.measure(`example options ${String(JSON.stringify(options))}`, cal, planarRequest.a, planarRequest.b, options);
+    run.measureArea(`example options ${String(JSON.stringify(options))}`, cal, planarRequest.referenceCorners, options);
+  }
+  // The review's floor scene: A4 on the floor 1 m ahead, camera 1.4 m high,
+  // 35 degrees down, f = 3000 px; segments and squares marching away.
+  const t = 35 * Math.PI / 180;
+  const floor = (x, y) => { const zc = y * Math.cos(t) + 1.4 * Math.sin(t), yc = -y * Math.sin(t) + 1.4 * Math.cos(t); return {x: 2016 + 3000 * x / zc, y: 1512 + 3000 * yc / zc}; };
+  const fc = P.calibrateRectangle([floor(-.105, 1), floor(.105, 1), floor(.105, 1.297), floor(-.105, 1.297)], .21, .297);
+  for (let d = 0.5; d <= 30; d *= 1.25) {
+    run.measure(`floor segment at ${d}`, fc, floor(-.5, d), floor(.5, d));
+    run.measureArea(`floor square at ${d}`, fc, [floor(-.5, d), floor(.5, d), floor(.5, d + 1), floor(-.5, d + 1)]);
+  }
+  for (const bad of [null, undefined, 'abc', {}, 5]) run.measureArea(`not an array ${String(bad)}`, cal, bad);
+  for (const bad of [null, undefined, 5, {}, {matrix: null}]) run.measureArea(`bad calibration ${String(JSON.stringify(bad))}`, bad, planarRequest.referenceCorners);
+  run.measureArea('bad calibration, no points', {matrix: null, corners: cal.corners}, []);
+  run.measureArea('no points', cal, []);
+  for (const bad of BAD_OBJECTS.concat([{x: 1}, {x: NaN, y: 0}])) run.measureArea(`bad element ${String(JSON.stringify(bad))}`, cal, [{x: 0, y: 0}, bad, {x: 1, y: 1}]);
+  for (const corners of [undefined, null, [], cal.corners.slice(0, 3), [cal.corners[0], cal.corners[1], cal.corners[2], {x: 'a', y: 1}],
+    [cal.corners[0], 7, cal.corners[2], cal.corners[3]], [cal.corners[0], cal.corners[1], null, cal.corners[3]]]) {
+    run.measureArea(`tampered corners ${String(JSON.stringify(corners))}`, {...cal, corners}, planarRequest.referenceCorners);
+    run.measure(`tampered corners, sigma 0 ${String(JSON.stringify(corners))}`, {...cal, corners}, {x: 200, y: 200}, {x: 700, y: 200}, {sigmaPx: 0});
+  }
+  run.measureArea('bow-tie', cal, [{x: 200, y: 200}, {x: 400, y: 300}, {x: 400, y: 200}, {x: 200, y: 300}]);
+  run.measureArea('repeated first corner', cal, [{x: 200, y: 200}, {x: 400, y: 200}, {x: 400, y: 300}, {x: 200, y: 200}]);
+  run.measureArea('two points', cal, [{x: 200, y: 200}, {x: 400, y: 200}]);
+}
+// Star-shaped (simple) random outlines over valid calibrations, near and far.
+for (const {name, cal} of validCalibrations.slice(0, 300)) {
+  const [c0, c1, , c3] = cal.corners;
+  const at = (u, v) => ({x: c0.x + (c1.x - c0.x) * u + (c3.x - c0.x) * v, y: c0.y + (c1.y - c0.y) * u + (c3.y - c0.y) * v});
+  const n = int(3, 9), range = pick([0.4, 1, 3, 20]), cu = uni(-range, range), cv = uni(-range, range);
+  const angles = Array.from({length: n}, () => uni(0, 2 * Math.PI)).sort((p, q) => p - q);
+  const outline = angles.map(a => { const r = uni(0.1, 0.5); return at(cu + r * Math.cos(a), cv + r * Math.sin(a)); });
+  run.measureArea(`${name} outline`, cal, outline, rand() < 0.3 ? {sigmaPx: pick([0, 0.5, 2, 5])} : undefined);
+  run.measure(`${name} segment sigma`, cal, at(uni(0, 1), uni(0, 1)), at(uni(-range, range), uni(-range, range)), {sigmaPx: pick([0, 0.5, 2, 5])});
+}
+
+// polygonArea: simple, degenerate and self-crossing outlines.
+run.polygonArea('bow-tie', [{x: 0, y: 0}, {x: 2, y: 1}, {x: 2, y: 0}, {x: 0, y: 1}]);
+run.polygonArea('two points', [{x: 0, y: 0}, {x: 2, y: 1}]);
+run.polygonArea('repeated first corner', [{x: 0, y: 0}, {x: 2, y: 0}, {x: 2, y: 1}, {x: 0, y: 0}]);
+run.polygonArea('collinear', [{x: 0, y: 0}, {x: 1, y: 0}, {x: 2, y: 0}]);
+run.polygonArea('single point repeated', [{x: 1, y: 1}, {x: 1, y: 1}, {x: 1, y: 1}]);
+run.polygonArea('concave', [{x: 0, y: 0}, {x: 4, y: 0}, {x: 4, y: 2}, {x: 2, y: 2}, {x: 2, y: 4}, {x: 0, y: 4}]);
+run.polygonArea('self-touching', [{x: 0, y: 0}, {x: 4, y: 0}, {x: 4, y: 4}, {x: 2, y: 0}, {x: 0, y: 4}]);
+run.polygonArea('too many points', Array.from({length: 1001}, (_, i) => ({x: Math.cos(i / 1001 * 2 * Math.PI), y: Math.sin(i / 1001 * 2 * Math.PI)})));
+for (let i = 0; i < 200; i++) {
+  const n = int(3, 24);
+  const scale = pick([1, 100, 1e4, 1e9, 1e160, 1e200]);
+  const off = pick([0, 0, 1e6, -1e12]);
+  const angles = Array.from({length: n}, () => uni(0, 2 * Math.PI)).sort((p, q) => p - q);
+  const pts = angles.map(a => { const r = scale * uni(0.05, 1); return {x: off + r * Math.cos(a), y: off + r * Math.sin(a)}; });
+  run.polygonArea(`star-shaped ${n} points ${i}`, pts);
 }
 
 // ------------------------------------------------------------------ write

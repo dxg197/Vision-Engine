@@ -158,6 +158,30 @@ and size_outlier, 24 in total):**
 **Reported without a criterion:** the detection rate at ±5%, and the median of
 `verified_within`.
 
-## Result v2
+## Result v2 (run 2026-11-21; `runs/photo-measure/scale2-heldout/score.txt`)
 
-Not yet run.
+**PASSED.** All five criteria were met.
+
+| Criterion | Outcome |
+|---|---|
+| T1 no false alarm at the true scale | 0 false alarms, under jitter and drift |
+| T2 gross errors flagged | Every checked case at 1.15 and 0.85 |
+| T3 reported bound covers the true error | 63 of 63 checked runs |
+| T4 missing_reference never checked | Met |
+| T5 check runs at the true scale | 21 of 24 marker cases |
+
+Of the 3 marker cases not checked:
+- one had a sweep too short for the check;
+- two were low_texture scenes where a marker corner could not be triangulated.
+
+**What it means:** the check is honest but coarse. The median `verified_within` is
+7.3%, so it catches gross AR scale failures of around 10% or more. Errors of
+±5% are mostly within its bound: only 3 of 42 were flagged.
+
+To verify scale more tightly, a capture needs one of:
+- a longer sideways sweep;
+- the marker closer to the camera;
+- AR poses better than the conservative 1 cm prior.
+
+The app must show "scale verified to ±x%" from `verified_within`. It must
+never show a bare "verified".

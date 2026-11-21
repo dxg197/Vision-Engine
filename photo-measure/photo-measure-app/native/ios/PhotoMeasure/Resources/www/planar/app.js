@@ -8,13 +8,33 @@
   const svg = $('overlay'), photo = $('photo'), viewport = $('viewport'), stage = $('imageStage');
   const NS = 'http://www.w3.org/2000/svg';
   const fmt = n => new Intl.NumberFormat(undefined, {maximumSignificantDigits: 3}).format(n);
-  const distanceText = m => `≈ ${fmt(m / units[$('outputUnit').value])} ${$('outputUnit').value}`;
+  // Results whose tap-error interval exceeds this fraction are not shown as a number.
+  const RELIABLE_FRACTION = .1;
+  const TOO_FAR = 'Too far from the reference — re-take the photo with the reference nearer to what you measure.';
+  const fixed = (n, d) => new Intl.NumberFormat(undefined, {minimumFractionDigits: d, maximumFractionDigits: d}).format(n);
+  const rough = n => new Intl.NumberFormat(undefined, {maximumSignificantDigits: 2}).format(n);
+  // Digits follow the interval: one significant figure of the uncertainty, at most four in the value.
+  function estimate(result, value, power) {
+    const unit = $('outputUnit').value + (power === 2 ? '²' : ''), scale = units[$('outputUnit').value] ** power, v = value / scale;
+    const reliable = result.uncertainty !== null && result.uncertainty <= RELIABLE_FRACTION * value;
+    if (!reliable) {
+      const range = result.uncertainty === null ? '' : `Roughly ${rough(result.low / scale)}–${rough(result.high / scale)} ${unit}. `;
+      return {reliable, unit, value: 'Unreliable', tag: 'Unreliable · too far from reference', detail: range + TOO_FAR};
+    }
+    const u = result.uncertainty / scale;
+    if (!(u > 0)) return {reliable, unit, value: `≈ ${fmt(v)}`, tag: `≈ ${fmt(v)} ${unit}`, detail: ''};
+    const e = Math.max(-6, Math.floor(Math.log10(u)), Math.floor(Math.log10(Math.max(Math.abs(v), u))) - 3);
+    const round = n => e < 0 ? fixed(n, -e) : fixed(Math.round(n / 10 ** e) * 10 ** e, 0);
+    const range = `${round(result.low / scale)}–${round(result.high / scale)}`;
+    return {reliable, unit, value: `≈ ${round(v)}`, tag: `≈ ${round(v)} ${unit} (${range})`, detail: `Range ${range} ${unit} for ±${G.DEFAULT_TAP_SIGMA_PX} px tap error`};
+  }
+  const lengthEstimate = result => estimate(result, result.length, 1);
+  const areaEstimate = result => estimate(result, result.area, 2);
   const shape = (tag, attrs = {}, text) => { const el = document.createElementNS(NS, tag); for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, String(v)); if (text !== undefined) el.textContent = text; svg.appendChild(el); return el; };
   function notice(message) { $('notice').textContent = message; $('notice').hidden = !message; }
   function dimensions() { return {width: Number($('refWidth').value) * units[$('refUnit').value], height: Number($('refHeight').value) * units[$('refUnit').value]}; }
-  function areaValue(points){if(!state.calibration)throw Error('Set a valid reference first.');const mapped=points.map(p=>G.mapPoint(state.calibration,p));return window.MeasurementCore.roomFromPoints(mapped.map(p=>({x:p.x,y:0,z:p.y}))).floorAreaM2;}
-  const areaText=value=>`≈ ${fmt(value/units[$('outputUnit').value]**2)} ${$('outputUnit').value}²`;
-  function postResults(){if(window.parent===window)return;let results=[];try{if(state.calibration){results=state.measurements.map(m=>({...m,...G.measure(state.calibration,m.a,m.b)})).map(m=>({a:m.a,b:m.b,lengthM:m.length,extrapolated:m.extrapolated}));for(const points of state.areas)results.push({points,areaM2:areaValue(points),extrapolated:points.some(p=>G.measure(state.calibration,points[0],p).extrapolated)});}}catch{results=[];}const d=dimensions();window.parent.postMessage({type:'photo-measure.planar-results',payload:{results,synthetic:state.demo,width:state.width,height:state.height,referenceCorners:state.corners.map(p=>({...p})),referenceWidthM:d.width,referenceHeightM:d.height}},location.protocol==='file:'?'*':location.origin);}
+  function areaResult(points){if(!state.calibration)throw Error('Set a valid reference first.');return G.measureArea(state.calibration,points);}
+  function postResults(){if(window.parent===window)return;let results=[];try{if(state.calibration){results=state.measurements.map(m=>({...m,...G.measure(state.calibration,m.a,m.b)})).map(m=>({a:m.a,b:m.b,lengthM:m.length,extrapolated:m.extrapolated,lowM:m.low,highM:m.high,reliable:lengthEstimate(m).reliable}));for(const points of state.areas){const r=areaResult(points);results.push({points,areaM2:r.area,extrapolated:r.extrapolated,lowM2:r.low,highM2:r.high,reliable:areaEstimate(r).reliable});}}}catch{results=[];}const d=dimensions();window.parent.postMessage({type:'photo-measure.planar-results',payload:{results,synthetic:state.demo,width:state.width,height:state.height,referenceCorners:state.corners.map(p=>({...p})),referenceWidthM:d.width,referenceHeightM:d.height}},location.protocol==='file:'?'*':location.origin);}
   function recalibrate() {
     state.calibration = null; state.calibrationError = '';
     if (state.corners.length !== 4) return;
@@ -53,27 +73,28 @@
     for (const [i,m] of state.measurements.entries()) {
       shape('line',{x1:m.a.x,y1:m.a.y,x2:m.b.x,y2:m.b.y,stroke:'#e17b18','stroke-width':3*s,'pointer-events':'none'});
       let text='Set reference';
-      try { if(state.calibration) text=distanceText(G.measure(state.calibration,m.a,m.b).length); } catch { text='Adjust points'; }
+      try { if(state.calibration) text=lengthEstimate(G.measure(state.calibration,m.a,m.b)).tag; } catch { text='Adjust points'; }
       tagAt((m.a.x+m.b.x)/2,(m.a.y+m.b.y)/2-12*s,text);
       handle(m.a,'a',i,'#b75c0d'); handle(m.b,'b',i,'#b75c0d');
     }
-    for(const points of [...state.areas,state.areaPoints]){if(!points.length)continue;const complete=points!==state.areaPoints;shape(complete?'polygon':'polyline',{points:points.map(p=>`${p.x},${p.y}`).join(' '),fill:complete?'#178bb82c':'none',stroke:'#176586','stroke-width':2.5*s,'pointer-events':'none'});points.forEach(p=>shape('circle',{cx:p.x,cy:p.y,r:4*s,fill:'#fff',stroke:'#176586','stroke-width':2*s,'pointer-events':'none'}));if(complete){let label='Adjust outline';try{label=areaText(areaValue(points));}catch{}tagAt(points.reduce((a,p)=>a+p.x,0)/points.length,points.reduce((a,p)=>a+p.y,0)/points.length,label);}}
+    for(const points of [...state.areas,state.areaPoints]){if(!points.length)continue;const complete=points!==state.areaPoints;shape(complete?'polygon':'polyline',{points:points.map(p=>`${p.x},${p.y}`).join(' '),fill:complete?'#178bb82c':'none',stroke:'#176586','stroke-width':2.5*s,'pointer-events':'none'});points.forEach(p=>shape('circle',{cx:p.x,cy:p.y,r:4*s,fill:'#fff',stroke:'#176586','stroke-width':2*s,'pointer-events':'none'}));if(complete){let label='Adjust outline';try{label=areaEstimate(areaResult(points)).tag;}catch{}tagAt(points.reduce((a,p)=>a+p.x,0)/points.length,points.reduce((a,p)=>a+p.y,0)/points.length,label);}}
     if (state.start) handle(state.start,'start',0,'#b75c0d','Start');
     svg.classList.toggle('pan-mode',state.pan);
   }
   function renderResults() {
     const list=$('measurements'); list.replaceChildren();
     if (!state.measurements.length&&!state.areas.length) { const p=document.createElement('p');p.className='empty-result';p.textContent=state.calibration?'Tap two points on the photo to measure a length or gap.':'Set the reference rectangle, then choose two points to measure.';list.appendChild(p); }
-    state.measurements.forEach((m,i)=>{
-      const row=document.createElement('div');row.className='measurement';
-      const info=document.createElement('div');const name=document.createElement('p');name.className='name';name.textContent=`Measurement ${i+1}${state.demo?' · practice':''}`;info.appendChild(name);
-      const value=document.createElement('div');value.className='value';let infoText='';
-      try {if (!state.calibration) throw Error('Set a valid reference.');const result=G.measure(state.calibration,m.a,m.b);value.textContent=`≈ ${fmt(result.length/units[$('outputUnit').value])}`;const unit=document.createElement('small');unit.textContent=$('outputUnit').value;value.appendChild(unit);if(result.extrapolated)infoText='Outside reference · placement matters more';}
-      catch (error) {value.textContent='—';infoText=error.message;}
-      info.appendChild(value);if(infoText){const context=document.createElement('div');context.className='context';context.textContent=infoText;info.appendChild(context);}
-      const remove=document.createElement('button');remove.className='remove-button';remove.textContent='×';remove.setAttribute('aria-label',`Remove measurement ${i+1}`);remove.addEventListener('click',()=>{state.measurements.splice(i,1);render();});row.append(info,remove);list.appendChild(row);
-    });
-    state.areas.forEach((points,i)=>{const row=document.createElement('div');row.className='measurement';const info=document.createElement('div'),name=document.createElement('p'),value=document.createElement('div');name.className='name';name.textContent=`Area ${i+1}${state.demo?' · practice':''}`;value.className='value';try{value.textContent=areaText(areaValue(points));}catch(error){value.textContent='—';value.title=error.message;}info.append(name,value);const remove=document.createElement('button');remove.className='remove-button';remove.textContent='×';remove.setAttribute('aria-label',`Remove area ${i+1}`);remove.addEventListener('click',()=>{state.areas.splice(i,1);render();});row.append(info,remove);list.appendChild(row);});
+    const row=(title,ariaLabel,compute,describe,remove)=>{
+      const item=document.createElement('div');item.className='measurement';
+      const info=document.createElement('div');const name=document.createElement('p');name.className='name';name.textContent=`${title}${state.demo?' · practice':''}`;info.appendChild(name);
+      const value=document.createElement('div');value.className='value';const notes=[];
+      try {if (!state.calibration) throw Error('Set a valid reference.');const result=compute();const e=describe(result);value.textContent=e.value;if(e.reliable){const unit=document.createElement('small');unit.textContent=e.unit;value.appendChild(unit);}if(e.detail)notes.push(e.detail);if(result.extrapolated)notes.push('Outside reference · placement matters more');}
+      catch (error) {value.textContent='—';notes.push(error.message);}
+      info.appendChild(value);for(const note of notes){const context=document.createElement('div');context.className='context';context.textContent=note;info.appendChild(context);}
+      const button=document.createElement('button');button.className='remove-button';button.textContent='×';button.setAttribute('aria-label',ariaLabel);button.addEventListener('click',()=>{remove();render();});item.append(info,button);list.appendChild(item);
+    };
+    state.measurements.forEach((m,i)=>row(`Measurement ${i+1}`,`Remove measurement ${i+1}`,()=>G.measure(state.calibration,m.a,m.b),lengthEstimate,()=>state.measurements.splice(i,1)));
+    state.areas.forEach((points,i)=>row(`Area ${i+1}`,`Remove area ${i+1}`,()=>areaResult(points),areaEstimate,()=>state.areas.splice(i,1)));
   }
   function render() {
     let instruction='Tap two points on the surface.', step='Measure';
@@ -84,7 +105,7 @@
     $('instruction').textContent=instruction;$('stepLabel').textContent=step;
     $('calibrationBadge').textContent=state.calibration?'Reference ready':`${state.corners.length}/4 corners`;
     $('calibrationBadge').classList.toggle('pending',!state.calibration);
-    const measurementsValid=!!state.calibration&&(state.measurements.length+state.areas.length)>0&&state.measurements.every(m=>{try{G.measure(state.calibration,m.a,m.b);return true;}catch{return false;}})&&state.areas.every(p=>{try{areaValue(p);return true;}catch{return false;}});
+    const measurementsValid=!!state.calibration&&(state.measurements.length+state.areas.length)>0&&state.measurements.every(m=>{try{G.measure(state.calibration,m.a,m.b);return true;}catch{return false;}})&&state.areas.every(p=>{try{areaResult(p);return true;}catch{return false;}});
     $('measureButton').disabled=!state.calibration;$('exportButton').disabled=!measurementsValid;
     $('exportButton').title=measurementsValid?'Save the photo with all measurements':'Set a valid reference and adjust any invalid measurements before saving';
     $('undoButton').disabled=!state.start&&!state.measurements.length&&!state.corners.length&&!state.areaPoints.length&&!state.areas.length;
@@ -132,7 +153,7 @@
   $('referenceButton').addEventListener('click',()=>{state.mode='reference';state.corners=[];state.measurements=[];state.areas=[];state.areaPoints=[];state.measureKind='length';state.start=null;state.calibration=null;state.pan=false;notice('Select the rectangle’s corners in order. The first edge is its width.');render();});
   $('measureButton').addEventListener('click',()=>{state.mode='measure';state.measureKind='length';state.areaPoints=[];state.start=null;state.pan=false;notice('');render();});
   $('areaButton').addEventListener('click',()=>{state.mode='measure';state.measureKind='area';state.areaPoints=[];state.start=null;state.pan=false;notice('Mark the outline in order. Select at least three corners, then finish.');render();});
-  $('finishArea').addEventListener('click',()=>{try{areaValue(state.areaPoints);state.areas.push(state.areaPoints.map(p=>({...p})));state.areaPoints=[];state.measureKind='length';notice('Area measured on the reference plane.');render();}catch(error){notice(error.message+' Undo a point or start the outline again.');}});
+  $('finishArea').addEventListener('click',()=>{try{areaResult(state.areaPoints);state.areas.push(state.areaPoints.map(p=>({...p})));state.areaPoints=[];state.measureKind='length';notice('Area measured on the reference plane.');render();}catch(error){notice(error.message+' Undo a point or start the outline again.');}});
   $('undoButton').addEventListener('click',()=>{if(state.areaPoints.length)state.areaPoints.pop();else if(state.start)state.start=null;else if(state.mode==='reference'&&state.corners.length){state.corners.pop();recalibrate();}else if(state.areas.length)state.areas.pop();else if(state.measurements.length)state.measurements.pop();else if(state.corners.length){state.corners.pop();state.mode='reference';recalibrate();}notice('');render();});
   $('panButton').addEventListener('click',()=>{state.pan=!state.pan;render();});
   $('zoom').addEventListener('change',()=>{state.zoom=Number($('zoom').value);layout();});
@@ -149,7 +170,7 @@
     const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
     photo.src=canvas.toDataURL('image/jpeg',.94);await photo.decode();if(loadId!==state.loadId)return false;
     state.width=canvas.width;state.height=canvas.height;state.title=title;state.demo=isDemo;state.loaded=true;state.corners=[];state.calibration=null;state.measurements=[];state.areas=[];state.areaPoints=[];state.measureKind='length';state.start=null;state.mode='reference';state.zoom=1;state.pan=false;state.calibrationError='';$('zoom').value='1';viewport.scrollLeft=0;viewport.scrollTop=0;
-    photo.alt=isDemo?'Illustrated flat surface with a 20 by 15 centimeter reference rectangle and a flat panel':'Your selected photo with measurement overlays';
+    photo.alt=isDemo?'Illustrated flat surface with a 29.7 by 21 centimeter reference rectangle and a flat panel':'Your selected photo with measurement overlays';
     notice(isDemo?'':'Enter your reference rectangle’s actual width and height, then tap its four corners.');layout();render();return true;
   }
   async function loadFile(event){
@@ -169,8 +190,8 @@
     const text=(x,y,t,size=19,color='#456569')=>{const p=demoPoint(x,y);return`<text x="${p.x}" y="${p.y}" fill="${color}" font-family="system-ui,sans-serif" font-size="${size}">${t}</text>`;};
     let content=polygon([[0,0],[108,0],[108,72],[0,72]],'#d7e4df','#a4bdb5',2);
     for(let x=0;x<=108;x+=6)content+=line([x,0],[x,72]);for(let y=0;y<=72;y+=6)content+=line([0,y],[108,y]);
-    content+=polygon([[12,36],[32,36],[32,51],[12,51]],'#fffef8','#7a9994',2);
-    content+=text(14,42,'REFERENCE',12)+text(14,46,'20 × 15 cm',13);
+    content+=polygon([[14,40],[43.7,40],[43.7,61],[14,61]],'#fffef8','#7a9994',2);
+    content+=text(19,49,'REFERENCE',14)+text(19,54,'29.7 × 21 cm',15);
     content+=polygon([[49,15],[81,15],[81,39],[49,39]],'#355e67','#244a54',3);
     content+=polygon([[51,17],[79,17],[79,37],[51,37]],'none','#77979b',1);
     content+=text(53,27,'FLAT PANEL',18,'#e1eeed');content+=text(49,52,'All shapes share this surface.',15);
@@ -178,19 +199,19 @@
   }
   async function loadDemo(){
     try{const loaded=await setPhoto('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(demoSvg()),'Practice image · illustration',true);if(!loaded)return;
-      $('preset').value='custom';$('refWidth').value=20;$('refHeight').value=15;$('refUnit').value='cm';$('outputUnit').value='cm';state.refUnit='cm';
-      state.corners=[[12,36],[32,36],[32,51],[12,51]].map(([x,y])=>demoPoint(x,y));recalibrate();state.measurements=[{a:demoPoint(49,15),b:demoPoint(81,15)}];state.mode='measure';notice('Example calibrated: the panel is 32 cm wide. Choose your own photo to make a real estimate.');render();
+      $('preset').value='custom';$('refWidth').value=29.7;$('refHeight').value=21;$('refUnit').value='cm';$('outputUnit').value='cm';state.refUnit='cm';
+      state.corners=[[14,40],[43.7,40],[43.7,61],[14,61]].map(([x,y])=>demoPoint(x,y));recalibrate();state.measurements=[{a:demoPoint(49,15),b:demoPoint(81,15)}];state.mode='measure';notice('Example calibrated: the panel is 32 cm wide. Choose your own photo to make a real estimate.');render();
     }catch(error){notice('Could not load the example: '+error.message);}
   }
   $('demoButton').addEventListener('click',loadDemo);
   $('exportButton').addEventListener('click',()=>{
     if(!state.calibration||!(state.measurements.length+state.areas.length))return;
-    try{state.measurements.forEach(m=>G.measure(state.calibration,m.a,m.b));state.areas.forEach(p=>areaValue(p));}catch{notice('Adjust or remove invalid measurements before saving the image.');return;}
+    try{state.measurements.forEach(m=>G.measure(state.calibration,m.a,m.b));state.areas.forEach(p=>areaResult(p));}catch{notice('Adjust or remove invalid measurements before saving the image.');return;}
     const c=document.createElement('canvas');c.width=state.width;const font=Math.max(18,state.width*.018),footerHeight=font*6;c.height=state.height+footerHeight;const ctx=c.getContext('2d');ctx.drawImage(photo,0,0,state.width,state.height);
     ctx.lineWidth=Math.max(3,state.width*.003);ctx.strokeStyle='#007662';ctx.beginPath();state.corners.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.stroke();
     const label=(text,x,y)=>{ctx.font=`600 ${font}px system-ui`;const w=ctx.measureText(text).width+font;const xx=Math.max(0,Math.min(c.width-w,x-w/2));const yy=Math.max(font*1.5,Math.min(state.height,y));ctx.fillStyle='#102c35';ctx.fillRect(xx,yy-font*1.5,w,font*1.8);ctx.fillStyle='#fff';ctx.fillText(text,xx+font/2,yy-font*.2);};
-    state.measurements.forEach((m,i)=>{let result;try{result=G.measure(state.calibration,m.a,m.b);}catch{return;}ctx.strokeStyle='#e18a25';ctx.beginPath();ctx.moveTo(m.a.x,m.a.y);ctx.lineTo(m.b.x,m.b.y);ctx.stroke();for(const p of [m.a,m.b]){ctx.beginPath();ctx.arc(p.x,p.y,font*.25,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.stroke();}label(`${i+1}: ${distanceText(result.length)}`,(m.a.x+m.b.x)/2,(m.a.y+m.b.y)/2-font*.4);});
-    state.areas.forEach((points,i)=>{ctx.beginPath();points.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle='#178bb82c';ctx.fill();ctx.strokeStyle='#176586';ctx.stroke();label(`Area ${i+1}: ${areaText(areaValue(points))}`,points.reduce((a,p)=>a+p.x,0)/points.length,points.reduce((a,p)=>a+p.y,0)/points.length);});
+    state.measurements.forEach((m,i)=>{let result;try{result=G.measure(state.calibration,m.a,m.b);}catch{return;}ctx.strokeStyle='#e18a25';ctx.beginPath();ctx.moveTo(m.a.x,m.a.y);ctx.lineTo(m.b.x,m.b.y);ctx.stroke();for(const p of [m.a,m.b]){ctx.beginPath();ctx.arc(p.x,p.y,font*.25,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.stroke();}label(`${i+1}: ${lengthEstimate(result).tag}`,(m.a.x+m.b.x)/2,(m.a.y+m.b.y)/2-font*.4);});
+    state.areas.forEach((points,i)=>{ctx.beginPath();points.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle='#178bb82c';ctx.fill();ctx.strokeStyle='#176586';ctx.stroke();label(`Area ${i+1}: ${areaEstimate(areaResult(points)).tag}`,points.reduce((a,p)=>a+p.x,0)/points.length,points.reduce((a,p)=>a+p.y,0)/points.length);});
     ctx.fillStyle='#102c35';ctx.fillRect(0,state.height,c.width,footerHeight);ctx.fillStyle='#fff';ctx.font=`600 ${font}px system-ui`;ctx.fillText(`Photo Measure${state.demo?' · PRACTICE ILLUSTRATION':''}`,font,state.height+font*1.6);ctx.font=`${font*.82}px system-ui`;ctx.fillText(`Reference: ${$('refWidth').value} × ${$('refHeight').value} ${$('refUnit').value} · perspective corrected`,font,state.height+font*3);ctx.fillText('Estimates on one flat surface. Real-world accuracy unvalidated.',font,state.height+font*4.3);ctx.fillText('Camera distance and depth are not measured.',font,state.height+font*5.4);
     c.toBlob(blob=>{if(!blob){notice('The image could not be exported.');return;}if(window.parent!==window){const reader=new FileReader();reader.onload=()=>{window.parent.postMessage({type:'photo-measure.save-file',base64:String(reader.result).split(',')[1]},location.protocol==='file:'?'*':location.origin);notice('Annotated image prepared for saving.');};reader.readAsDataURL(blob);return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-measure-estimates.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);notice('Annotated image prepared. Your browser may open it or save it to Downloads.');},'image/png');
   });

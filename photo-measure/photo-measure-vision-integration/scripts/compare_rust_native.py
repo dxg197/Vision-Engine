@@ -32,7 +32,8 @@ import os
 # PM_NOISE=jitter: independent per-frame noise (5 mm, 0.3 deg).
 # PM_NOISE=drift: random walk, 3 mm and 0.15 deg per frame (closer to AR odometry).
 NOISE = os.environ.get("PM_NOISE", "jitter")
-POSE_NOISE_M, POSE_NOISE_DEG = {"jitter": (0.005, 0.3), "drift": (0.003, 0.15)}[NOISE]
+# PM_NOISE=none: exact poses (refinement must not make them worse).
+POSE_NOISE_M, POSE_NOISE_DEG = {"jitter": (0.005, 0.3), "drift": (0.003, 0.15), "none": (0.0, 0.0)}[NOISE]
 RUST_OPTIONS = json.loads(os.environ.get("PM_RUST_OPTIONS", "null"))
 # PM_SKIP_PYTHON=1: run only the Rust core (the Python columns repeat the Rust result's status only).
 SKIP_PYTHON = os.environ.get("PM_SKIP_PYTHON") == "1"
@@ -61,7 +62,7 @@ def noisy_poses(truth_frames, rng):
                 walk_t = walk_t + rng.normal(0, POSE_NOISE_M, 3)
             pose[:3, :3] = walk_r @ pose[:3, :3]
             pose[:3, 3] += walk_t
-        else:
+        elif NOISE == "jitter":
             pose[:3, :3] = rotation_noise(rng, POSE_NOISE_DEG) @ pose[:3, :3]
             pose[:3, 3] += rng.normal(0, POSE_NOISE_M, 3)
         pose[:3, 3] *= AR_SCALE

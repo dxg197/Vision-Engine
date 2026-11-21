@@ -118,24 +118,29 @@ fn outer_contours(mask: &[bool], w: usize, h: usize, min_bbox: usize) -> Vec<Vec
         let (mut cx, mut cy) = (sx, sy);
         let mut dir = 7usize; // we arrived "from above-left": start search pointing up-right
         let limit = 4 * (w + h) * 4;
+        // Jacob's stopping criterion: stop only when leaving the start pixel
+        // in the same direction as the first move (a start pixel joining two
+        // lobes is passed twice).
+        let mut first_move: Option<usize> = None;
         loop {
-            let mut found = false;
-            // Search clockwise from (dir + 6) % 8, i.e. backtrack two steps.
-            for k in 0..8 {
-                let d = (dir + 6 + k) % 8;
-                let (nx, ny) = (cx + DIRS[d].0, cy + DIRS[d].1);
-                if inside(nx, ny) {
-                    cx = nx;
-                    cy = ny;
-                    dir = d;
-                    found = true;
-                    break;
+            let Some(d) = (0..8).map(|k| (dir + 6 + k) % 8)
+                .find(|&d| inside(cx + DIRS[d].0, cy + DIRS[d].1)) else { break };
+            if cx == sx && cy == sy {
+                match first_move {
+                    Some(f) if f == d => break,
+                    None => first_move = Some(d),
+                    _ => {}
                 }
             }
-            if !found || (cx == sx && cy == sy) || contour.len() > limit {
+            cx += DIRS[d].0;
+            cy += DIRS[d].1;
+            dir = d;
+            if contour.len() > limit {
                 break;
             }
-            contour.push((cx as usize, cy as usize));
+            if !(cx == sx && cy == sy) {
+                contour.push((cx as usize, cy as usize));
+            }
         }
         if contour.len() >= 4 * MIN_SIDE_PX as usize / 2 {
             contours.push(contour);
@@ -457,6 +462,23 @@ mod tests {
         // Marker top-left (19.5, 19.5) maps to (h-1-19.5, 19.5) = (79.5, 19.5).
         let tl = found[0].corners[0];
         assert!((tl[0] - 79.5).abs() < 0.2 && (tl[1] - 19.5).abs() < 0.2, "{tl:?}");
+    }
+
+    #[test]
+    fn contour_through_a_joining_start_pixel_visits_both_lobes() {
+        // A "^" shape: the topmost-leftmost pixel joins two diagonal arms.
+        let (w, h) = (80, 80);
+        let mut mask = vec![false; w * h];
+        for k in 0..30 {
+            for t in 0..3 {
+                mask[(10 + k) * w + 40 - k + t] = true; // left arm
+                mask[(10 + k) * w + 40 + k + t] = true; // right arm
+            }
+        }
+        let contours = outer_contours(&mask, w, h, 12);
+        assert_eq!(contours.len(), 1);
+        let xs: Vec<usize> = contours[0].iter().map(|p| p.0).collect();
+        assert!(*xs.iter().min().unwrap() <= 12 && *xs.iter().max().unwrap() >= 68, "{:?}", (xs.iter().min(), xs.iter().max()));
     }
 
     #[test]

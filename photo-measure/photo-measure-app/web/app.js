@@ -47,13 +47,23 @@
     if(data.type==='photo-measure.planar-height'&&Number.isFinite(data.height))$('planarFrame').style.height=Math.max(600,Math.min(5000,data.height+8))+'px';
     if(data.type==='photo-measure.save-file'&&typeof data.base64==='string'&&data.base64.length<24*1024*1024){try{const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0));download('photo-measure-estimates.png','image/png',new Blob([bytes],{type:'image/png'}));}catch{message('The annotated photo could not be exported.');}}
   });
+  // A planar result is identified by its content, so saving it again (a second click, or after a reload) adds nothing.
+  const planarKey=r=>JSON.stringify([r.method,r.source,r.values,r.image,r.inputs]);
   $('savePlanar').addEventListener('click',()=>{
-    const p=S.planar;if(!p?.results?.length)return;
-    for(const r of p.results){const values=r.areaM2!==undefined?{areaM2:r.areaM2}:{lengthM:r.lengthM};if(!Object.values(values).every(Number.isFinite))continue;
+    const p=S.planar;if(!p?.results?.length)return;let added=0,already=0;
+    for(const r of p.results){const area=r.areaM2!==undefined,key=area?'areaM2':'lengthM',values={[key]:area?r.areaM2:r.lengthM};if(!Object.values(values).every(Number.isFinite))continue;
       const image={width:p.width,height:p.height,orientationNormalized:true,referenceCorners:p.referenceCorners};if(r.a&&r.b)image.endpoints=[r.a,r.b];if(r.points)image.outline=r.points;
-      const data=record('size',r.areaM2!==undefined?'planar-polygon':'planar-reference',p.synthetic?'synthetic':'manual',values,['Reference and measurement lie on the same flat plane.','Reference dimensions are correct; residual lens distortion is not corrected.'],{image,inputs:{referenceWidthM:p.referenceWidthM,referenceHeightM:p.referenceHeightM},calibration:{id:'manual-planar-reference',kind:'planar-reference',verified:false,image:{width:p.width,height:p.height,orientationNormalized:true}}});
-      if(r.extrapolated)data.warnings.push('Measurement extends beyond the reference rectangle.');saveRecord(data);
+      const low=area?r.lowM2:r.lowM,high=area?r.highM2:r.highM,bounded=Number.isFinite(low)&&Number.isFinite(high);
+      const assumptions=['Reference and measurement lie on the same flat plane.','Reference dimensions are correct; residual lens distortion is not corrected.'];
+      if(bounded)assumptions.push('The interval propagates a ±1.5 px tap error on each reference corner and selected point; other errors are not modelled.');
+      const data=record('size',area?'planar-polygon':'planar-reference',p.synthetic?'synthetic':'manual',values,assumptions,{image,inputs:{referenceWidthM:p.referenceWidthM,referenceHeightM:p.referenceHeightM},calibration:{id:'manual-planar-reference',kind:'planar-reference',verified:false,image:{width:p.width,height:p.height,orientationNormalized:true}}});
+      if(bounded)data.uncertainty={kind:'bounded-input',intervals:{[key]:[low,high]}};
+      if(r.extrapolated)data.warnings.push('Measurement extends beyond the reference rectangle.');
+      if(r.reliable===false)data.warnings.push('Too far from the reference to rely on: the tap-error interval exceeds 10% of the estimate.');
+      const signature=planarKey(data);if(S.records.some(x=>planarKey(x)===signature)){already++;continue;}
+      saveRecord(data);added++;
     }
+    if(already)message(added?`${added} new result${added===1?'':'s'} saved; ${already} already saved.`:'These results are already saved.');
   });
 
   function rangeOverlay(){const svg=$('rangeOverlay');svg.replaceChildren();svg.setAttribute('viewBox',`0 0 ${S.range.width} ${S.range.height}`);svg.setAttribute('preserveAspectRatio','none');const scale=S.range.width/Math.max(svg.clientWidth,1);const add=(tag,attrs,text)=>{const n=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;svg.appendChild(n);};

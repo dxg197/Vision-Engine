@@ -8,14 +8,17 @@ All physical inputs and outputs use meters, square meters, or cubic meters. Inpu
 
 ```js
 const calibration = PhotoGeometry.calibrateRectangle(corners, widthM, heightM);
-const {length, extrapolated} = PhotoGeometry.measure(calibration, a, b);
+const {length, extrapolated, uncertainty, low, high} = PhotoGeometry.measure(calibration, a, b, {sigmaPx: 1.5});
+const {area, extrapolated: outside, uncertainty: areaUncertainty} = PhotoGeometry.measureArea(calibration, imageOutline);
 const world = PhotoGeometry.mapPoint(calibration, imagePoint);
 const areaM2 = PhotoGeometry.polygonArea(worldPolygon);
 ```
 
-Four corners must correspond in order to `(0,0)`, `(widthM,0)`, `(widthM,heightM)`, and `(0,heightM)`. The reference and measured features share one flat plane. The reference may appear tilted. The mapping corrects planar perspective but does not remove lens distortion. `extrapolated` is true if either endpoint lies outside the reference quadrilateral; it is not an error bound.
+Four corners must correspond in order to `(0,0)`, `(widthM,0)`, `(widthM,heightM)`, and `(0,heightM)`. The reference and measured features share one flat plane. The reference may appear tilted. The mapping corrects planar perspective but does not remove lens distortion. `extrapolated` is true if any measured point lies outside the reference quadrilateral.
 
-`polygonArea` computes a polygon's shoelace area; the caller must supply a simple, correctly ordered planar polygon. The room function below additionally checks self-intersections and level geometry.
+`uncertainty` propagates tap error: each reference corner and each measured point is shifted by `-sigmaPx` and `+sigmaPx` image pixels along x and along y, one coordinate at a time (the reference is recalibrated for corner shifts); the larger change per coordinate is combined in quadrature. `low`/`high` are `max(0, value - uncertainty)` and `value + uncertainty`. `sigmaPx` defaults to `PhotoGeometry.DEFAULT_TAP_SIGMA_PX` (1.5). All three are `null` when a shifted input can no longer be calibrated or mapped (for example, a shift crosses the perspective horizon): the result is then unbounded. This is a first-order bound on tap placement only; it does not include lens distortion, a wrong reference size or a non-planar surface. The app shows results whose uncertainty exceeds 10% of the value as unreliable.
+
+`polygonArea` requires 3 to 1000 distinct corners ordered around one simple outline. Repeated corners, backtracking, self-intersections, self-touching edges and zero-area outlines are rejected with the same tests as `roomFromPoints`. `measureArea` maps an image outline to the reference plane, applies those checks, and reports the area with the same `extrapolated` flag and tap-error interval as `measure`.
 
 ## Range from a known front facing segment
 

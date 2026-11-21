@@ -37,8 +37,10 @@ impl Intrinsics {
     }
 
     fn coefficients(&self) -> [f64; 8] {
+        // `validate` allows 0, 4, 5 or 8; never panic if a caller skipped it.
         let mut k = [0.0; 8];
-        k[..self.distortion.len()].copy_from_slice(&self.distortion);
+        let n = self.distortion.len().min(8);
+        k[..n].copy_from_slice(&self.distortion[..n]);
         k
     }
 
@@ -101,11 +103,12 @@ impl Pose {
         if !m.iter().all(|v| v.is_finite()) {
             return Err("pose must be finite".into());
         }
-        if (m.row(3) - nalgebra::RowVector4::new(0.0, 0.0, 0.0, 1.0)).norm() > 1e-9 {
+        // Element-wise tolerances, as numpy.allclose(atol=..., rtol=0) in the Python validate_pose.
+        if (m.row(3) - nalgebra::RowVector4::new(0.0, 0.0, 0.0, 1.0)).abs().max() > 1e-9 {
             return Err("pose last row must be [0, 0, 0, 1]".into());
         }
         let r: Matrix3<f64> = m.fixed_view::<3, 3>(0, 0).into();
-        if (r.transpose() * r - Matrix3::identity()).norm() > 1e-5 || (r.determinant() - 1.0).abs() > 1e-5 {
+        if (r.transpose() * r - Matrix3::identity()).abs().max() > 1e-5 || (r.determinant() - 1.0).abs() > 1e-5 {
             return Err("pose rotation must be orthonormal with determinant +1".into());
         }
         Ok(Pose { world_from_camera: m })
@@ -240,9 +243,10 @@ fn refine_point(start: Vector3<f64>, views: &[&Prepared], f_scale: f64) -> Optio
             r.iter().all(|v| v.is_finite()).then_some(r)
         }).collect()
     };
+    // scipy applies the loss to each raveled residual component (x and y separately).
     let cost = |rs: &[Vector2<f64>]| -> f64 {
-        rs.iter().map(|r| {
-            let z = r.norm_squared() / (f_scale * f_scale);
+        rs.iter().flat_map(|r| [r.x, r.y]).map(|v| {
+            let z = v * v / (f_scale * f_scale);
             2.0 * ((1.0 + z).sqrt() - 1.0)
         }).sum::<f64>()
     };
@@ -267,10 +271,11 @@ fn refine_point(start: Vector3<f64>, views: &[&Prepared], f_scale: f64) -> Optio
             }
         }
         for (i, r) in rs.iter().enumerate() {
-            let w = 1.0 / (1.0 + r.norm_squared() / (f_scale * f_scale)).sqrt();
+            let w = r.map(|v| 1.0 / (1.0 + v * v / (f_scale * f_scale)).sqrt());
             let j = nalgebra::Matrix2x3::from_columns(&jac[i]);
-            jtj += w * j.transpose() * j;
-            jtr += w * j.transpose() * r;
+            let wj = nalgebra::Matrix2::from_diagonal(&w) * j;
+            jtj += j.transpose() * wj;
+            jtr += wj.transpose() * r;
         }
         let mut improved = false;
         for _ in 0..10 {
@@ -298,10 +303,12 @@ fn refine_point(start: Vector3<f64>, views: &[&Prepared], f_scale: f64) -> Optio
             lambda *= 10.0;
         }
         if !improved {
-            break;
+            // No downhill step at any damping: converged to numerical precision.
+            return x.iter().all(|v| v.is_finite()).then_some(x);
         }
     }
-    x.iter().all(|v| v.is_finite()).then_some(x)
+    // Iteration budget exhausted without converging (scipy: success=False).
+    None
 }
 
 /// Triangulate one track with the same decisions as the Python

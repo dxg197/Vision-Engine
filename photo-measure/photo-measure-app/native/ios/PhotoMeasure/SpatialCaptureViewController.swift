@@ -105,10 +105,22 @@ final class SpatialCaptureViewController: UIViewController, ARSessionDelegate, U
                           width: mapped.width * view.bounds.width, height: mapped.height * view.bounds.height)
         cropBorder.path = UIBezierPath(rect: rect).cgPath
         guard let recorder, started else { status.text = trackingNormal ? "Tracking ready. Tap Start scan." : "Move slowly until tracking is ready."; return }
-        switch recorder.offer(frame) {
+        switch recorder.offer(frame, displayRotationDegrees: Self.rasterToDisplayRotation(orientation)) {
         case .limitReached: finishScan()
         case .stopped: fail("Tracking or capture failed. Start a new scan.")
         default: break
+        }
+    }
+
+    /// Clockwise rotation that makes the unrotated sensor raster (native
+    /// landscape-right) appear upright in this interface orientation.
+    /// Presentation metadata only; pixels are never rotated.
+    private static func rasterToDisplayRotation(_ orientation: UIInterfaceOrientation) -> Int {
+        switch orientation {
+        case .portrait: return 90
+        case .portraitUpsideDown: return 270
+        case .landscapeLeft: return 180
+        default: return 0 // .landscapeRight is the sensor orientation; .unknown matches the overlay fallback.
         }
     }
 
