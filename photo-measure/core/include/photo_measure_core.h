@@ -6,7 +6,8 @@
  * Release every returned string with pm_string_free. A NULL return means the
  * library could not allocate the result.
  *
- * pm_reconstruct runs for seconds; call it off the UI thread. All functions
+ * pm_reconstruct runs for seconds and pm_detect_reference for tens of
+ * milliseconds; call them off the UI thread. All functions
  * are safe to call from any thread; they share no mutable state.
  */
 #ifndef PHOTO_MEASURE_CORE_H
@@ -39,6 +40,35 @@ char *pm_reconstruct(const char *request_json, const uint8_t *const *frames,
  * roomFromPoints, validateCapture.
  */
 char *pm_quick(const char *call_json);
+
+/*
+ * No-tap 2D calibration from one photo with a sheet of paper in it.
+ * rgb: length bytes of tightly packed RGB8 rows; length must equal
+ * width * height * 3. Each side 16..4096 px (at most 1024 px on the longest
+ * side with "profile": "diamond-mobile"); larger images are rejected with an
+ * error, never truncated. options_json may be NULL or an object with optional
+ * members:
+ *   "profile":    "diamond-mobile"
+ *   "intrinsics": {"fx","fy","cx","cy","width","height"} (pixels; scaled to
+ *                 the image when only the raster size differs)
+ *   "references": allowed names, default ["us_letter", "a4", "us_legal"]
+ *                 ("id1_card" and "us_banknote" are reserved and rejected)
+ *   "detector":   detector options with the web app's names (maxSide, ...)
+ * Result "ok" is
+ *   {"reference", "reference_size_m": [w, h], "corners": [[x, y] x 4],
+ *    "score", "aspect", "reference_score", "method": "intrinsics" |
+ *    "image_aspect", "measured_aspect", "alternatives": [{"reference",
+ *    "score"}], "calibration": <calibrateRectangle result> | null,
+ *    "calibration_error": null | "<message>", "review_required": true,
+ *    "accuracy_validated": false}
+ * Corners are clockwise image coordinates (pixel i covers [i, i+1]); edge
+ * corner 0 -> corner 1 is a short side and carries the reference width. When
+ * no sheet is found or its size is ambiguous the result is
+ *   {"ok": null, "reason", "detection": null | {"corners", "score",
+ *    "aspect"}, "alternatives", "measured_aspect"}.
+ */
+char *pm_detect_reference(const uint8_t *rgb, size_t length, uint32_t width,
+                          uint32_t height, const char *options_json);
 
 void pm_string_free(char *text);
 

@@ -60,7 +60,8 @@
       const low=area?r.lowM2:r.lowM,high=area?r.highM2:r.highM,bounded=Number.isFinite(low)&&Number.isFinite(high);
       const assumptions=['Reference and measurement lie on the same flat plane.','Reference dimensions are correct; residual lens distortion is not corrected.'];
       if(bounded)assumptions.push('The interval propagates a ±1.5 px tap error on each reference corner and selected point; other errors are not modelled.');
-      const data=record('size',area?'planar-polygon':'planar-reference',p.synthetic?'synthetic':'manual',values,assumptions,{image,inputs:{referenceWidthM:p.referenceWidthM,referenceHeightM:p.referenceHeightM},calibration:{id:'manual-planar-reference',kind:'planar-reference',verified:false,image:{width:p.width,height:p.height,orientationNormalized:true}}});
+      if(p.lengthOnly)assumptions.push('Scale comes from one known length with no perspective correction, so the surface must face the camera squarely.');
+      const data=record('size',area?'planar-polygon':'planar-reference',p.synthetic?'synthetic':'manual',values,assumptions,{image,inputs:p.lengthOnly?{referenceLengthM:p.referenceLengthM,referenceKind:'known-length'}:{referenceWidthM:p.referenceWidthM,referenceHeightM:p.referenceHeightM,referenceKind:p.referenceKind||'rectangle'},calibration:{id:'manual-planar-reference',kind:'planar-reference',verified:false,image:{width:p.width,height:p.height,orientationNormalized:true}}});
       if(bounded)data.uncertainty={kind:'bounded-input',intervals:{[key]:[low,high]}};
       if(r.extrapolated)data.warnings.push('Measurement extends beyond the reference rectangle.');
       if(r.reliable===false)data.warnings.push('Too far from the reference to rely on: the tap-error interval exceeds 10% of the estimate.');
@@ -87,11 +88,7 @@
   }
   $('rangeExample').addEventListener('click',()=>rangeExample().catch(error=>showError('targetResult',error)));
   $('rangeFile').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;const url=URL.createObjectURL(file);let retained=false;try{if(file.size>40*1024*1024)throw Error('Choose a photo under 40 MB.');if(await loadRangePhoto(url,false)){if(S.range.blobUrl)URL.revokeObjectURL(S.range.blobUrl);S.range.blobUrl=url;retained=true;$('targetAssumptions').checked=false;let exif=null;try{exif=exifFocal(await file.slice(0,1<<20).arrayBuffer());}catch{exif=null;}setFocalFromExif(exif);findRangePaper();}}catch(error){showError('targetResult',error);}finally{event.target.value='';if(!retained)URL.revokeObjectURL(url);}});
-  // EXIF: FocalLengthIn35mmFilm (0xA405) and FocalLength (0x920A) from the photo's own data.
-  function exifFocal(buf){const b=new Uint8Array(buf);let start=-1;for(let i=0;i+6<b.length;i++){if(b[i]===0x45&&b[i+1]===0x78&&b[i+2]===0x69&&b[i+3]===0x66&&b[i+4]===0&&b[i+5]===0){start=i+6;break;}}if(start<0)return null;
-    const v=new DataView(buf,start),le=v.getUint16(0)===0x4949,u16=o=>v.getUint16(o,le),u32=o=>v.getUint32(o,le);if(u16(2)!==42)return null;
-    const ifd=off=>{const out={},count=u16(off);if(count>500)throw Error('bad EXIF');for(let k=0;k<count;k++){const e=off+2+k*12,tag=u16(e),type=u16(e+2);if(type===3)out[tag]=u16(e+8);else if(type===4)out[tag]=u32(e+8);else if(type===5){const o=u32(e+8),d=u32(o+4);out[tag]=d?u32(o)/d:0;}}return out;};
-    const ex=ifd(u32(4))[0x8769];if(!ex)return null;const e=ifd(ex);return{f35:e[0xA405]||null,fmm:e[0x920A]||null};}
+  const exifFocal=buf=>window.PhotoExif?window.PhotoExif.focal(buf):null;
   const TYPICAL_PHONE_F35=26;
   function setFocal(fx,fy,cx,cy){for(const[id,value]of Object.entries({fx,fy,cx,cy}))$(id).value=Number(value.toFixed(2));}
   // A 35 mm-equivalent focal length is defined on the frame diagonal (43.27 mm), so it
@@ -231,7 +228,7 @@
   $('floorExample').addEventListener('click',()=>floorExample().catch(error=>message(error.message)));
   function applyLiveFloor(data){const values=data.kind==='height'?{heightM:data.heightM,horizontalM:data.horizontalM}:data.kind==='floor-length'?{lengthM:data.lengthM}:{horizontalM:data.horizontalM,slantRangeM:data.slantRangeM};
     if(!Object.values(values).every(v=>Number.isFinite(v)&&v>0))throw Error('The live measurement was incomplete.');const h=Number(data.cameraHeightM),hf=feetInches(h);
-    const r=record('distance',`live-floor-${data.kind}`,'arkit',values,['The floor is flat and level between the phone and the measured points.','The phone\'s height above the floor comes from ARKit floor detection at the moment of the measurement.',data.kind==='height'?'The top point is straight above the marked base.':'Marked points lie on the floor itself.'],{inputs:{cameraHeightM:h,tiltDownDeg:data.tiltDownDeg},calibration:{id:'arkit-floor-plane',kind:'floor-plane',verified:false}});
+    const r=record('distance',`live-floor-${data.kind}`,'arkit',values,['The floor is flat and level between the phone and the measured points.','The phone\'s height above the floor comes from ARKit floor detection at the moment of the measurement.',data.kind==='height'?'The top point is straight above the marked base.':data.surface&&data.surface!=='floor'?`The end point is on a ${data.surface==='wall'?'wall':'surface'} ARKit found under the cross, nearer than the floor along that line.`:'Marked points lie on the floor itself.'],{inputs:{cameraHeightM:h,tiltDownDeg:data.tiltDownDeg},calibration:{id:'arkit-floor-plane',kind:'floor-plane',verified:false}});
     resultInto('liveDistanceResult',r,`Measured with the phone ${hf.value} ${hf.unit} above the floor.`);}
 
   function renderHistory(){const host=$('history');host.replaceChildren();$('savedCount').textContent=S.records.length;$('exportAll').disabled=!S.records.length;$('clearHistory').disabled=!S.records.length;if(!S.records.length){host.appendChild(el('div','Your saved measurements will appear here.','empty'));return;}

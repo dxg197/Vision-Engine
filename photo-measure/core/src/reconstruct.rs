@@ -19,6 +19,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::geometry::{median, triangulate_track, Intrinsics, Observation, Pose};
+use crate::limits::Profile;
+use crate::sensors::{self, DepthSample, FrameSensors, Plane, SensorInputs};
 use crate::marker::{self, Detection};
 use crate::scale::{self, Reference};
 use crate::raster::{laplacian_variance, rgb_to_gray};
@@ -533,6 +535,41 @@ pub fn reconstruct_native(frames: Vec<Frame>, world_id: &str, options: &Options)
 /// known size checks the AR session's metric scale.
 pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, options: &Options,
                                          reference: Option<&Reference>) -> Result<Value, InputError> {
+    reconstruct_native_with_inputs(frames, world_id, options, reference, &SensorInputs::default(), None)
+}
+
+/// Check the optional profile and sensor inputs against the frames' rasters.
+/// With no profile and empty `sensors` this accepts everything.
+pub fn validate_sensor_inputs(rasters: &[&Intrinsics], frame_indices: &[i64], sensors: &SensorInputs,
+                              profile: Option<Profile>) -> Result<(), InputError> {
+    if let Some(p) = profile {
+        let dims: Vec<(u32, u32)> = rasters.iter().map(|i| (i.width, i.height)).collect();
+        p.check(&dims).map_err(InputError)?;
+    }
+    if !sensors.frames.is_empty() && sensors.frames.len() != rasters.len() {
+        return Err(InputError("sensor inputs need one entry per frame".into()));
+    }
+    for (k, s) in sensors.frames.iter().enumerate() {
+        sensors::validate_frame(s, rasters[k], &format!("frame_index {}", frame_indices[k])).map_err(InputError)?;
+    }
+    if let Some(planes) = &sensors.planes {
+        sensors::validate_planes(planes).map_err(InputError)?;
+    }
+    Ok(())
+}
+
+/// As `reconstruct_native_with_reference`, plus optional phone-sensor inputs
+/// (gravity, depth samples, planes; see `sensors`) and a request profile.
+/// With no profile and empty `sensors` the report is exactly the same as
+/// `reconstruct_native_with_reference`'s.
+pub fn reconstruct_native_with_inputs(frames: Vec<Frame>, world_id: &str, options: &Options,
+                                      reference: Option<&Reference>, sensor_inputs: &SensorInputs,
+                                      profile: Option<Profile>) -> Result<Value, InputError> {
+    {
+        let rasters: Vec<&Intrinsics> = frames.iter().map(|f| &f.intrinsics).collect();
+        let indices: Vec<i64> = frames.iter().map(|f| f.frame_index).collect();
+        validate_sensor_inputs(&rasters, &indices, sensor_inputs, profile)?;
+    }
     validate(&frames, options)?;
     if let Some(r) = reference {
         r.validate().map_err(InputError)?;
@@ -656,6 +693,24 @@ pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, opt
             *withheld_counts.entry(r.as_str().unwrap().to_string()).or_default() += 1;
         }
     }
+    // Optional sensor cross-checks; absent inputs leave the report unchanged.
+    let sensor_analysis = (!sensor_inputs.is_empty()).then(|| {
+        let views: Vec<sensors::FrameView> = prepared.iter().enumerate().map(|(i, p)| sensors::FrameView {
+            frame_id: p.frame_id, intrinsics: &p.frame.intrinsics, pose: p.pose.as_ref(),
+            sensors: sensor_inputs.frames.get(i) }).collect();
+        let points: Vec<sensors::PointView> = verified.iter().map(|(p, _)| sensors::PointView {
+            xyz: p.xyz, observations: &p.observations, reprojection_rmse_px: p.rmse,
+            max_parallax_deg: p.parallax }).collect();
+        sensors::analyze(&views, &points, sensor_inputs.planes.as_deref())
+    });
+    let mut point_fields = sensor_analysis.as_ref().map(|a| a.point_fields.clone()).unwrap_or_default().into_iter();
+    let points_json: Vec<Value> = verified.iter().map(|(p, s)| {
+        let mut v = point_json(p, s.clone());
+        if let (Some(extra), Value::Object(obj)) = (point_fields.next(), &mut v) {
+            obj.extend(extra);
+        }
+        v
+    }).collect();
     let mut parallax: Vec<f64> = verified.iter().map(|(p, _)| p.parallax).collect();
     let mut errors: Vec<f64> = verified.iter().map(|(p, _)| p.rmse).collect();
     let frames_json: Vec<Value> = prepared.iter().map(|p| json!({
@@ -667,7 +722,7 @@ pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, opt
         "world_from_camera": p.pose.map(|q| q.rows()), "pose_refined": p.pose_refined,
         "feature_count": p.keypoints.len(), "sharpness_variance": p.sharpness,
     })).collect();
-    Ok(json!({
+    let mut report = json!({
         "schema_version": SCHEMA, "engine": ENGINE,
         "status": if sufficient { "reconstructed" } else { "retake" },
         "mode": "spatial_inspection", "units": "m", "world_id": world_id,
@@ -676,7 +731,7 @@ pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, opt
         "pose_source": "native", "reference": reference.map(|r| json!(r)).unwrap_or(Value::Null),
         "scale_source": "native_metric_pose",
         "frames": frames_json,
-        "points": verified.into_iter().map(|(p, s)| point_json(&p, s)).collect::<Vec<_>>(),
+        "points": points_json,
         "withheld_points": withheld.into_iter().map(|(p, s)| point_json(&p, s)).collect::<Vec<_>>(),
         "quality": {
             "registered_frame_count": positions.len(), "input_frame_count": prepared.len(),
@@ -707,7 +762,14 @@ pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, opt
             "Reprojection and parallax checks are internal consistency checks, not a physical accuracy guarantee.",
             "Only 'points' are released for measurement; 'withheld_points' failed multi-view verification and must not be measured.",
         ],
-    }))
+    });
+    if let Some(a) = sensor_analysis {
+        report["sensors"] = a.report;
+    }
+    if let Some(p) = profile {
+        report["profile"] = p.as_str().into();
+    }
+    Ok(report)
 }
 
 /// Request schema shared by the phone shells (pixels passed alongside) and
@@ -726,6 +788,13 @@ pub struct Request {
     /// Optional printed marker of known size for the AR scale check.
     #[serde(default)]
     pub reference: Option<Reference>,
+    /// Optional request profile; `diamond-mobile` allows 2 to 20 frames of at
+    /// most 1024 px per side (see `limits`).
+    #[serde(default)]
+    pub profile: Option<Profile>,
+    /// Optional AR-detected planes in the world_from_camera frame.
+    #[serde(default)]
+    pub planes: Option<Vec<Plane>>,
     pub frames: Vec<RequestFrame>,
 }
 
@@ -741,6 +810,12 @@ pub struct RequestFrame {
     pub world_from_camera: Option<[[f64; 4]; 4]>,
     /// ARKit/ARCore tracking state; anything but "normal" or "tracking" drops the pose.
     pub tracking_state: String,
+    /// Optional unit gravity (down) vector in this frame's OpenCV camera axes.
+    #[serde(default)]
+    pub gravity_camera: Option<[f64; 3]>,
+    /// Optional sensor depth samples (Z along the optical axis) on this raster.
+    #[serde(default)]
+    pub depth_samples: Option<Vec<DepthSample>>,
 }
 
 impl Request {
@@ -753,13 +828,36 @@ impl Request {
         if request.schema_version != REQUEST_SCHEMA {
             return Err(InputError(format!("unsupported request schema; expected {REQUEST_SCHEMA}")));
         }
+        request.validate_sensors()?;
         Ok(request)
+    }
+
+    /// The optional sensor inputs, aligned with `frames` (empty when none).
+    pub fn sensor_inputs(&self) -> SensorInputs {
+        let frames: Vec<FrameSensors> = self.frames.iter().map(|f| FrameSensors {
+            gravity_camera: f.gravity_camera, depth_samples: f.depth_samples.clone() }).collect();
+        let inputs = SensorInputs { frames, planes: self.planes.clone() };
+        if inputs.is_empty() { SensorInputs::default() } else { inputs }
+    }
+
+    /// Check the profile and sensor inputs (also checked again by `run`).
+    pub fn validate_sensors(&self) -> Result<(), InputError> {
+        if self.profile.is_none() && self.planes.is_none()
+            && self.frames.iter().all(|f| f.gravity_camera.is_none() && f.depth_samples.is_none()) {
+            return Ok(());
+        }
+        let rasters: Vec<&Intrinsics> = self.frames.iter().map(|f| &f.intrinsics).collect();
+        let indices: Vec<i64> = self.frames.iter().map(|f| f.frame_index).collect();
+        validate_sensor_inputs(&rasters, &indices, &self.sensor_inputs(), self.profile)
     }
 
     /// Read a phone shell's capture folder manifest (`diamond-spatial-capture/1`,
     /// as checked by the Python `spatial_capture.load_capture`). Frame `file`
     /// names become `image` paths relative to the manifest; extra provenance
-    /// fields are ignored here.
+    /// fields are ignored here. The optional sensor fields are carried over:
+    /// per frame `gravity_camera` and `depth_samples`, and at the top level
+    /// `planes` and `profile` (`"diamond-mobile"`), with the same validation
+    /// as a request.
     pub fn from_capture_manifest(m: &Value) -> Result<Request, InputError> {
         let fail = |msg: &str| Err(InputError(format!("capture manifest: {msg}")));
         let text = |k: &str| m.get(k).and_then(Value::as_str);
@@ -783,14 +881,31 @@ impl Request {
             let file = e.get("file").and_then(Value::as_str)
                 .filter(|f| !f.is_empty() && !f.contains('/') && !f.contains('\\') && *f != "." && *f != "..");
             let Some(file) = file else { return fail("frame file must be a plain file name") };
-            let frame = json!({"frame_index": field("frame_index"), "timestamp_s": field("timestamp_s"),
+            let mut frame = json!({"frame_index": field("frame_index"), "timestamp_s": field("timestamp_s"),
                 "image": file, "intrinsics": field("intrinsics"), "world_from_camera": field("world_from_camera"),
                 "tracking_state": field("tracking_state")});
+            for k in ["gravity_camera", "depth_samples"] {
+                if let Some(v) = e.get(k) {
+                    frame[k] = v.clone();
+                }
+            }
             frames.push(serde_json::from_value::<RequestFrame>(frame)
                 .map_err(|err| InputError(format!("capture manifest frame: {err}")))?);
         }
-        Ok(Request { schema_version: REQUEST_SCHEMA.into(), world_id: format!("capture:{session}"),
-                     options: None, reference: None, frames })
+        let profile = match m.get("profile") {
+            None => None,
+            Some(v) => Some(serde_json::from_value::<Profile>(v.clone())
+                .map_err(|err| InputError(format!("capture manifest profile: {err}")))?),
+        };
+        let planes = match m.get("planes") {
+            None => None,
+            Some(v) => Some(serde_json::from_value::<Vec<Plane>>(v.clone())
+                .map_err(|err| InputError(format!("capture manifest planes: {err}")))?),
+        };
+        let request = Request { schema_version: REQUEST_SCHEMA.into(), world_id: format!("capture:{session}"),
+                                options: None, reference: None, profile, planes, frames };
+        request.validate_sensors().map_err(|e| InputError(format!("capture manifest: {e}")))?;
+        Ok(request)
     }
 
     /// Pair the request's frames with RGB8 pixels (same order) and run.
@@ -798,15 +913,24 @@ impl Request {
         if pixels.len() != self.frames.len() {
             return Err(InputError("one RGB8 buffer is required per frame".into()));
         }
-        let frames = self.frames.into_iter().zip(pixels).map(|(f, rgb)| Frame {
-            frame_index: f.frame_index, timestamp_s: f.timestamp_s,
-            width: f.intrinsics.width, height: f.intrinsics.height, rgb,
-            // ARKit reports "normal", ARCore "tracking" (as the Python loader accepts).
-            world_from_camera: if matches!(f.tracking_state.as_str(), "normal" | "tracking") { f.world_from_camera } else { None },
-            intrinsics: f.intrinsics,
+        let mut sensor_frames = Vec::with_capacity(self.frames.len());
+        let frames = self.frames.into_iter().zip(pixels).map(|(f, rgb)| {
+            // Move (not copy) the sensor inputs out of the request.
+            sensor_frames.push(FrameSensors { gravity_camera: f.gravity_camera, depth_samples: f.depth_samples });
+            Frame {
+                frame_index: f.frame_index, timestamp_s: f.timestamp_s,
+                width: f.intrinsics.width, height: f.intrinsics.height, rgb,
+                // ARKit reports "normal", ARCore "tracking" (as the Python loader accepts).
+                world_from_camera: if matches!(f.tracking_state.as_str(), "normal" | "tracking") { f.world_from_camera } else { None },
+                intrinsics: f.intrinsics,
+            }
         }).collect();
-        reconstruct_native_with_reference(frames, &self.world_id, &self.options.unwrap_or_default(),
-                                          self.reference.as_ref())
+        let mut sensor_inputs = SensorInputs { frames: sensor_frames, planes: self.planes };
+        if sensor_inputs.is_empty() {
+            sensor_inputs = SensorInputs::default();
+        }
+        reconstruct_native_with_inputs(frames, &self.world_id, &self.options.unwrap_or_default(),
+                                       self.reference.as_ref(), &sensor_inputs, self.profile)
     }
 }
 
@@ -839,6 +963,120 @@ mod tests {
         let mut m = manifest("f.jpg", "normal");
         m["coordinate_convention"] = "arkit".into();
         assert!(Request::parse(&m.to_string()).is_err());
+    }
+
+    fn request(frames: usize, side: u32) -> Value {
+        let frames: Vec<Value> = (0..frames).map(|i| json!({"frame_index": i, "timestamp_s": i as f64 * 0.5,
+            "intrinsics": {"fx": 800.0, "fy": 800.0, "cx": side as f64 / 2.0, "cy": 300.0, "width": side, "height": 600},
+            "world_from_camera": [[1.0, 0.0, 0.0, i as f64 * 0.05], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]],
+            "tracking_state": "normal"})).collect();
+        json!({"schema_version": REQUEST_SCHEMA, "world_id": "w", "frames": frames})
+    }
+
+    fn parse_err(v: &Value) -> String {
+        Request::parse(&v.to_string()).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn request_without_sensor_inputs_has_none() {
+        let r = Request::parse(&request(3, 800).to_string()).unwrap();
+        assert!(r.sensor_inputs().is_empty());
+        assert_eq!(r.sensor_inputs(), SensorInputs::default());
+        assert!(r.profile.is_none());
+    }
+
+    #[test]
+    fn diamond_mobile_profile_limits() {
+        let mut r = request(20, 1024);
+        r["profile"] = "diamond-mobile".into();
+        assert_eq!(Request::parse(&r.to_string()).unwrap().profile, Some(Profile::DiamondMobile));
+        let mut r = request(21, 1024);
+        r["profile"] = "diamond-mobile".into();
+        assert!(parse_err(&r).contains("2 to 20 frames"));
+        let mut r = request(1, 1024);
+        r["profile"] = "diamond-mobile".into();
+        assert!(parse_err(&r).contains("2 to 20 frames"));
+        let mut r = request(3, 1025);
+        r["profile"] = "diamond-mobile".into();
+        assert!(parse_err(&r).contains("1024 pixels"));
+        // Without a profile the general limits apply.
+        assert!(Request::parse(&request(21, 1600).to_string()).is_ok());
+        let mut r = request(3, 800);
+        r["profile"] = "free-app".into();
+        assert!(parse_err(&r).contains("unknown variant"));
+    }
+
+    #[test]
+    fn profile_is_enforced_by_run_too() {
+        let mut r = Request::parse(&request(3, 1100).to_string()).unwrap();
+        r.profile = Some(Profile::DiamondMobile);
+        let pixels = vec![vec![0u8; 1100 * 600 * 3]; 3];
+        assert!(r.run(pixels).unwrap_err().to_string().contains("1024 pixels"));
+    }
+
+    #[test]
+    fn frame_sensor_fields_parse_and_reject() {
+        let mut r = request(3, 800);
+        r["frames"][0]["gravity_camera"] = json!([0.0, 1.0, 0.0]);
+        r["frames"][1]["depth_samples"] = json!([{"u": 10.5, "v": 20.5, "depth_m": 1.5, "confidence": 0.8}]);
+        let ok = Request::parse(&r.to_string()).unwrap();
+        assert_eq!(ok.frames[0].gravity_camera, Some([0.0, 1.0, 0.0]));
+        assert!(!ok.sensor_inputs().is_empty());
+
+        let mut bad = r.clone();
+        bad["frames"][0]["gravity_camera"] = json!([0.0, 1.2, 0.0]);
+        assert!(parse_err(&bad).contains("frame_index 0: gravity_camera"));
+        let mut bad = r.clone();
+        bad["frames"][0]["gravity_camera"] = json!([0.0, 1.0]);
+        assert!(parse_err(&bad).contains("invalid request"));
+        let mut bad = r.clone();
+        bad["frames"][1]["depth_samples"][0]["u"] = 800.5.into();
+        assert!(parse_err(&bad).contains("outside"));
+        let mut bad = r.clone();
+        bad["frames"][1]["depth_samples"][0]["normal"] = json!([0, 0, 1]);
+        assert!(parse_err(&bad).contains("unknown field"));
+        let mut bad = r.clone();
+        bad["frames"][1]["imu"] = json!([0, 0, 1]);
+        assert!(parse_err(&bad).contains("unknown field"));
+        let mut bad = r.clone();
+        bad["frames"][1]["depth_samples"] = Value::Array(vec![json!({"u": 1, "v": 1, "depth_m": 1, "confidence": 1}); 4097]);
+        assert!(parse_err(&bad).contains("at most 4096"));
+    }
+
+    #[test]
+    fn request_planes_parse_and_reject() {
+        let plane = json!({"id": "f", "classification": "floor", "center_world": [0, 1, 2], "normal_world": [0, -1, 0],
+                           "extent_m": [1, 1], "axis_world": [1, 0, 0]});
+        let mut r = request(3, 800);
+        r["planes"] = json!([plane]);
+        let ok = Request::parse(&r.to_string()).unwrap();
+        assert_eq!(ok.planes.as_ref().unwrap().len(), 1);
+        r["planes"] = json!([plane, plane]);
+        assert!(parse_err(&r).contains("duplicate plane id"));
+        r["planes"] = Value::Array((0..65).map(|i| { let mut p = plane.clone(); p["id"] = format!("p{i}").into(); p }).collect());
+        assert!(parse_err(&r).contains("at most 64"));
+    }
+
+    #[test]
+    fn capture_manifest_carries_sensors_and_profile() {
+        let mut m = manifest("frame-000.jpg", "normal");
+        m["profile"] = "diamond-mobile".into();
+        m["planes"] = json!([{"id": "f", "classification": "wall", "center_world": [0, 0, 3], "normal_world": [0, 0, -1],
+                              "extent_m": [2, 2], "axis_world": [1, 0, 0]}]);
+        m["frames"][0]["gravity_camera"] = json!([0.0, 0.0, 1.0]);
+        m["frames"][0]["depth_samples"] = json!([{"u": 1, "v": 1, "depth_m": 1, "confidence": 1}]);
+        // One 1280 px frame: outside the diamond-mobile limits.
+        assert!(parse_err(&m).starts_with("capture manifest: the diamond-mobile profile requires"));
+        m.as_object_mut().unwrap().remove("profile");
+        let r = Request::parse(&m.to_string()).unwrap();
+        assert_eq!(r.frames[0].gravity_camera, Some([0.0, 0.0, 1.0]));
+        assert_eq!(r.frames[0].depth_samples.as_ref().unwrap().len(), 1);
+        assert_eq!(r.planes.as_ref().unwrap()[0].id, "f");
+        m["frames"][0]["gravity_camera"] = json!([0.0, 0.0, 2.0]);
+        assert!(parse_err(&m).starts_with("capture manifest: frame_index 0: gravity_camera"));
+        m["frames"][0]["gravity_camera"] = json!([0.0, 0.0, 1.0]);
+        m["profile"] = "diamond".into();
+        assert!(parse_err(&m).contains("capture manifest profile"));
     }
 
     #[test]

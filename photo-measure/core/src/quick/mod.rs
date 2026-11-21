@@ -29,7 +29,7 @@ use std::fmt;
 
 pub mod capture;
 pub mod json;
-mod js;
+pub(crate) mod js;
 pub mod measurement;
 pub mod planar;
 

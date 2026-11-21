@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="../core/planar.js" defer></script>
   <script src="../core/measurement.js" defer></script>
+  <script src="../core/exif.js" defer></script>
   <script src="../core/paper.js" defer></script>
   <script src="app.js" defer></script>
 </head>
@@ -37,8 +38,9 @@
       </section>
       <aside class="controls">
         <section class="panel reference-panel"><div class="panel-heading"><h2>Set the scale</h2><span id="calibrationBadge" class="badge">Reference ready</span></div>
-          <label for="preset">Reference rectangle</label><select id="preset"><option value="letter" selected>Letter paper (8.5 × 11 in)</option><option value="a4">A4 paper</option><option value="custom">Custom rectangle</option></select>
-          <div class="dimension-row"><label for="refWidth">Width<input id="refWidth" type="number" min="0.001" step="any" value="8.5" inputmode="decimal"></label><label for="refHeight">Height<input id="refHeight" type="number" min="0.001" step="any" value="11" inputmode="decimal"></label><label for="refUnit">Unit<select id="refUnit"><option value="in" selected>in</option><option value="ft">ft</option><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label></div>
+          <label for="preset">Reference rectangle</label><select id="preset"><option value="letter" selected>Letter paper (8.5 × 11 in)</option><option value="a4">A4 paper</option><option value="length">Known length, 2 points (e.g. TV diagonal)</option><option value="diagonal">TV or monitor, 4 corners (corrects for angle)</option><option value="custom">Custom rectangle</option></select>
+          <div id="diagonalRow" class="dimension-row" hidden><label for="refDiagonal">Diagonal<input id="refDiagonal" type="number" min="0.001" step="any" value="55" inputmode="decimal"></label><label for="refShape">Shape<select id="refShape"><option value="1.7778">16:9 (most TVs)</option><option value="1.6">16:10 (many monitors)</option><option value="2.3333">21:9 (ultrawide)</option><option value="1.3333">4:3</option><option value="1.5">3:2</option><option value="photo">Work it out from the photo</option></select></label></div>
+          <div id="sizeRow" class="dimension-row"><label for="refWidth">Width<input id="refWidth" type="number" min="0.001" step="any" value="8.5" inputmode="decimal"></label><label for="refHeight">Height<input id="refHeight" type="number" min="0.001" step="any" value="11" inputmode="decimal"></label><label for="refUnit">Unit<select id="refUnit"><option value="in" selected>in</option><option value="ft">ft</option><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label></div>
           <div class="reference-guide"><svg viewBox="0 0 120 76" role="img" aria-label="Select corners 1, 2, 3, and 4 around the rectangle, starting with the width edge from 1 to 2"><path d="M15 15h90v46H15z"/><text x="13" y="12">1</text><text x="102" y="12">2</text><text x="102" y="75">3</text><text x="13" y="75">4</text><text class="dimension-text" x="60" y="42">width</text></svg><p>The app looks for the paper when you load a photo. To place corners yourself, tap them in order around the rectangle. For paper, start anywhere: the app works out which edge is the short one. For a custom rectangle, the edge from <strong>1 to 2 is the width</strong>.</p></div>
           <button id="findPaper" class="button primary full-width">Find the paper</button><button id="referenceButton" class="button secondary full-width">Tap corners myself</button><p id="paperStatus" class="help-text">Keep the paper flat, fully in view and close to what you measure. Lengths are measured on the paper's surface (the wall).</p>
         </section>

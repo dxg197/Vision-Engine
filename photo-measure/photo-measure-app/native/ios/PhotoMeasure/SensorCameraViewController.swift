@@ -25,6 +25,7 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
     private var floorHeightM: Float?
     private var tiltDownDeg: Double?
     private var lastHUD = Date.distantPast
+    private var lastLog = Date.distantPast
     private let ciContext = CIContext()
     // Live floor measuring.
     private let kindControl = UISegmentedControl(items: ["Distance", "Height"])
@@ -128,6 +129,22 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
             self.floorHeightM = floorY.map { cameraY - $0 }
             if self.mode == "live" { self.updateLive(floorY: floorY, camera: camera) }
             if Date().timeIntervalSince(self.lastHUD) > 0.1 { self.lastHUD = Date(); self.updateHUD() }
+            #if DEBUG
+            if Date().timeIntervalSince(self.lastLog) > 1.0 {
+                self.lastLog = Date()
+                let (o, d) = self.centreRay()
+                let planeText = planes.map { p -> String in
+                    let cls: String = { switch p.classification { case .floor: return "floor"; case .table: return "table"; case .seat: return "seat"; case .wall: return "wall"; case .ceiling: return "ceiling"; default: return "none" } }()
+                    return String(format: "%@ y=%.3f below=%.3f", cls, p.transform.columns.3.y, cameraY - p.transform.columns.3.y)
+                }.joined(separator: "; ")
+                print(String(format: "PMDIAG mode=%@ tilt=%.2f fwd=(%.3f,%.3f,%.3f) cam=(%.3f,%.3f,%.3f) ray=(%.3f,%.3f,%.3f) rayDown=%.2f floorY=%@ height=%@ view=%.0fx%.0f planes=[%@] live=%@",
+                             self.mode, tilt, forward.x, forward.y, forward.z, camera.columns.3.x, cameraY, camera.columns.3.z, d.x, d.y, d.z,
+                             Double(asin(max(-1, min(1, -d.y)))) * 180 / .pi,
+                             floorY.map { String(format: "%.3f", $0) } ?? "nil", self.floorHeightM.map { String(format: "%.3f", $0) } ?? "nil",
+                             self.sceneView.bounds.width, self.sceneView.bounds.height, planeText, String(describing: self.liveValue ?? [:])))
+                _ = o
+            }
+            #endif
         }
     }
 
@@ -163,27 +180,58 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
                 let s = (b * e - d) / den, t = (e - b * d) / den
                 if s > 0, t > 0 { liveValue = ["kind": "height", "heightM": Double(s), "horizontalM": Double(markedHorizontalM ?? horizontalTo(base))] }
             }
-        } else if let hit = floorHit(floorY) {
-            if let start = marked { liveValue = ["kind": "floor-length", "lengthM": Double(simd_length(hit - start))] }
-            else { liveValue = ["kind": "point", "horizontalM": Double(horizontalTo(hit)), "slantRangeM": Double(simd_length(hit - cam))] }
+        } else if let (hit, surface) = aimedPoint(floorY: floorY, camera: cam) {
+            if let start = marked { liveValue = ["kind": "floor-length", "lengthM": Double(simd_length(hit - start)), "surface": surface] }
+            else { liveValue = ["kind": "point", "horizontalM": Double(horizontalTo(hit)), "slantRangeM": Double(simd_length(hit - cam)), "surface": surface] }
+        }
+    }
+
+    /// The point under the cross: the floor-plane intersection, unless ARKit finds a
+    /// wall or object in front of it along the same line (the floor point would then
+    /// lie hidden behind that surface). Returns the point and "floor", "wall" or "surface".
+    private func aimedPoint(floorY: Float, camera cam: SIMD3<Float>) -> (SIMD3<Float>, String)? {
+        let floor = floorHit(floorY)
+        let centre = CGPoint(x: sceneView.bounds.midX, y: sceneView.bounds.midY)
+        var surface: (SIMD3<Float>, String)?
+        if let query = sceneView.raycastQuery(from: centre, allowing: .estimatedPlane, alignment: .any),
+           let result = sceneView.session.raycast(query).first {
+            let t = result.worldTransform
+            let p = SIMD3<Float>(t.columns.3.x, t.columns.3.y, t.columns.3.z)
+            let normalUp = abs(t.columns.1.y)
+            // Horizontal hits at floor height are the floor itself; keep the plane intersection for those.
+            let horizontal = normalUp > 0.9
+            let isFloor = horizontal && p.y - floorY < 0.10
+            if !isFloor { surface = (p, normalUp < 0.3 ? "wall" : "surface") }
+        }
+        switch (floor, surface) {
+        case let (f?, s?): return simd_length(s.0 - cam) + 0.05 < simd_length(f - cam) ? s : (f, "floor")
+        case let (f?, nil): return (f, "floor")
+        case let (nil, s?): return s
+        default: return nil
         }
     }
 
     private func liveText() -> String {
         guard floorHeightM != nil else { return "Finding the floor…" }
         guard let v = liveValue else {
-            return heightMode && marked != nil ? "Aim the cross at the top of the object." : "Aim the cross lower, at the floor."
+            return heightMode && marked != nil ? "Aim the cross at the top of the object." : "Aim at the floor or a wall; move a little so the phone can find it."
         }
         let f = { (k: String) in self.feetInches(Float(v[k] as? Double ?? 0)) }
         switch v["kind"] as? String {
         case "height": return "Height  \(f("heightM"))"
         case "floor-length": return "From start  \(f("lengthM"))"
-        default: return "Floor point  \(f("horizontalM")) away\nStraight line  \(f("slantRangeM"))"
+        default:
+            let name = (v["surface"] as? String).map { $0 == "floor" ? "Floor point" : $0 == "wall" ? "Wall" : "Surface" } ?? "Floor point"
+            return "\(name)  \(f("horizontalM")) away\nStraight line  \(f("slantRangeM"))"
         }
     }
 
     @objc private func markTapped() {
-        guard let floorY = currentFloorY(), let hit = floorHit(floorY) else { hint.text = "Put the cross on the floor first."; return }
+        guard let floorY = currentFloorY(), let cam = sceneView.session.currentFrame?.camera.transform.columns.3 else { hint.text = "Put the cross on the floor first."; return }
+        // Height needs a base on the floor; distance starts wherever the readout points.
+        let aimed = heightMode ? floorHit(floorY).map { ($0, "floor") } : aimedPoint(floorY: floorY, camera: SIMD3<Float>(cam.x, cam.y, cam.z))
+        guard let pair = aimed, !heightMode || pair.1 == "floor" else { hint.text = heightMode ? "Put the cross where the object meets the floor." : "Aim at the floor or a wall first."; return }
+        let hit = pair.0
         marked = hit
         if let cam = sceneView.session.currentFrame?.camera.transform.columns.3 {
             markedHorizontalM = simd_length(SIMD2<Float>(hit.x - cam.x, hit.z - cam.z))
@@ -211,7 +259,11 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
             lines.append(tilt >= 0 ? String(format: "Tilt  %.1f° down", tilt) : String(format: "Tilt  %.1f° up", -tilt))
         } else { lines.append("Tilt  —") }
         lines.append(floorHeightM.map { "Phone height  \(feetInches($0))" } ?? "Phone height  finding floor…")
-        if mode == "live" { lines = [liveText()] }
+        if mode == "live" {
+            // Diagnostic line: aim angle and phone height, to check against reality.
+            let aim = tiltDownDeg.map { String(format: "Aim %.1f° %@", abs($0), $0 >= 0 ? "down" : "up") } ?? "Aim —"
+            lines = [liveText(), aim + (floorHeightM.map { " · phone \(feetInches($0))" } ?? "")]
+        }
         readout.text = lines.joined(separator: "\n")
         if !trackingNormal {
             hint.text = "Move the phone slowly so it can track the room."
@@ -277,7 +329,17 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
         let buffer = frame.capturedImage
         let w = Double(CVPixelBufferGetWidth(buffer)), h = Double(CVPixelBufferGetHeight(buffer))
         let K = frame.camera.intrinsics
-        var fx = Double(K[0][0]), fy = Double(K[1][1]), cx = Double(K[2][0]), cy = Double(K[2][1])
+        // Intrinsics refer to camera.imageResolution; a high-resolution capture's
+        // buffer can be larger, so rescale to the buffer actually encoded.
+        let res = frame.camera.imageResolution
+        let sx = res.width > 0 ? w / Double(res.width) : 1, sy = res.height > 0 ? h / Double(res.height) : 1
+        guard abs(sx - sy) <= 0.01 * sx else {
+            return ["error": ["code": "intrinsics_mismatch", "message": "The photo and the camera's calibration don't match. Take the photo again."]]
+        }
+        var fx = Double(K[0][0]) * sx, fy = Double(K[1][1]) * sy, cx = Double(K[2][0]) * sx, cy = Double(K[2][1]) * sy
+        #if DEBUG
+        NSLog("PhotoMeasure capture: buffer %.0fx%.0f, intrinsics for %.0fx%.0f, fx %.1f -> %.1f", w, h, Double(res.width), Double(res.height), Double(K[0][0]), fx)
+        #endif
         // World up in camera axes (x right along the raw image, y up, z backward).
         let R = frame.camera.transform
         let up = SIMD3<Float>(R.columns.0.y, R.columns.1.y, R.columns.2.y)

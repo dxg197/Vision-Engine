@@ -26,4 +26,7 @@ pub mod reconstruct;
 pub mod refine;
 pub mod marker;
 pub mod scale;
+pub mod limits;
+pub mod reference;
+pub mod sensors;
 pub mod ffi;

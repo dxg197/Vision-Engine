@@ -13,11 +13,12 @@
 //! The check therefore reports the bound it can verify (3 sigma, at least
 //! `SCALE_TOLERANCE`) and only flags disagreements beyond that bound.
 
-use nalgebra::Vector2;
+use nalgebra::{Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::geometry::{triangulate_track, Intrinsics, Observation, Pose};
+
 use crate::marker::Detection;
 use crate::refine::PosePrior;
 
@@ -63,6 +64,9 @@ fn edge_min(c: &[[f64; 2]; 4]) -> f64 {
     (0..4).map(|i| (c[i][0] - c[(i + 1) % 4][0]).hypot(c[i][1] - c[(i + 1) % 4][1])).fold(f64::MAX, f64::min)
 }
 
+/// One view's corners of the reference, ordered consistently across views.
+type CornerView<'a> = (i64, &'a Intrinsics, &'a Pose, [[f64; 2]; 4]);
+
 /// Returns the `scale_check` report object. `verdict` is one of
 /// `consistent`, `inconsistent` (blocks measurement), or `not_checked`.
 pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Value {
@@ -70,12 +74,12 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
         "method": "triangulated_reference_marker", "verdict": verdict, "reason": reason,
         "reference": reference, "tolerance": SCALE_TOLERANCE,
     });
-    let mut used = Vec::new();
+    let mut used: Vec<CornerView> = Vec::new();
     let (mut duplicated, mut too_small) = (0usize, 0usize);
     for v in views {
         let matches: Vec<&Detection> = v.detections.iter().filter(|d| d.id == reference.marker_id).collect();
         match (matches.len(), v.pose) {
-            (1, Some(pose)) if edge_min(&matches[0].corners) >= MIN_MARKER_EDGE_PX => used.push((v, pose, matches[0])),
+            (1, Some(pose)) if edge_min(&matches[0].corners) >= MIN_MARKER_EDGE_PX => used.push((v.frame_id, v.intrinsics, pose, matches[0].corners)),
             (1, Some(_)) => too_small += 1,
             (n, _) if n > 1 => duplicated += 1,
             _ => {}
@@ -88,28 +92,143 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
         out["views"] = used.len().into();
         return out;
     }
-    type Solved = (f64, f64, f64, f64, Vec<i64>);
-    let solve = |subset: &[&(&View, &Pose, &Detection)]| -> Result<Solved, &'static str> {
-        let mut corners = Vec::with_capacity(4);
-        for k in 0..4 {
-            let obs: Vec<Observation> = subset.iter().map(|(v, pose, d)| Observation {
-                frame_id: v.frame_id, pixel: Vector2::new(d.corners[k][0], d.corners[k][1]),
-                intrinsics: v.intrinsics, pose }).collect();
-            corners.push(triangulate_track(&obs, min_parallax_deg, 2.0, 2, 20.0).map_err(|e| e.as_str())?);
-        }
-        let p: Vec<_> = corners.iter().map(|t| t.point).collect();
-        // Four sides plus both diagonals over sqrt(2): six estimates of the side.
+    let side = reference.side_length_m;
+    // Four sides plus both diagonals over sqrt(2): six estimates of the side.
+    let shape = |p: &[Vector3<f64>]| -> (f64, f64) {
         let estimates: Vec<f64> = (0..4).map(|i| (p[i] - p[(i + 1) % 4]).norm())
             .chain([(p[0] - p[2]).norm() / 2f64.sqrt(), (p[1] - p[3]).norm() / 2f64.sqrt()]).collect();
         let mean = estimates.iter().sum::<f64>() / 6.0;
-        let spread = estimates.iter().map(|e| (e / mean - 1.0).abs()).fold(0.0, f64::max);
+        (mean, estimates.iter().map(|e| (e / mean - 1.0).abs()).fold(0.0, f64::max))
+    };
+    solve_and_judge(&base, &used, min_parallax_deg, shape, |m| m / side, "measured_side_m")
+}
+
+/// A rectangular reference of known size (a sheet of paper, later cards and bills).
+/// `width_m` is the short side, matching corner edge 1 to 2 of a detection.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct SheetReference {
+    pub reference: String,
+    pub width_m: f64,
+    pub height_m: f64,
+}
+
+pub struct SheetView<'a> {
+    pub frame_id: i64,
+    pub intrinsics: &'a Intrinsics,
+    pub pose: Option<&'a Pose>,
+    /// Detected corners in the detector's convention (pixel i covers [i, i+1]), or
+    /// None when not found. Converted here to the core's integer pixel centres.
+    pub corners: Option<[[f64; 2]; 4]>,
+}
+
+fn rotated(c: &[[f64; 2]; 4], k: usize) -> [[f64; 2]; 4] { std::array::from_fn(|i| c[(i + k) % 4]) }
+
+fn project(k: &Intrinsics, pose: &Pose, p: &Vector3<f64>) -> Option<Vector2<f64>> {
+    let c = pose.rotation().transpose() * (p - pose.center());
+    (c.z > 1e-6).then(|| k.project_normalized(Vector2::new(c.x / c.z, c.y / c.z)))
+}
+
+/// The same check against a detected sheet. A detector orders each view's corners
+/// from that image alone (its "short" edge is short in the image, which an oblique
+/// view can swap), so the starting corner can differ between views: align every view
+/// to the first by the cyclic shift (any of the four) that best reprojects the
+/// corners triangulated so far. The first view's own ordering is then fixed so edge
+/// 1 to 2 is the metric short side.
+pub fn check_sheet(views: &[SheetView], reference: &SheetReference, min_parallax_deg: f64) -> Value {
+    let base = |verdict: &str, reason: &str| json!({
+        "method": "triangulated_reference_sheet", "verdict": verdict, "reason": reason,
+        "reference": reference, "tolerance": SCALE_TOLERANCE,
+    });
+    let mut raw: Vec<CornerView> = views.iter().filter_map(|v| match (v.pose, v.corners) {
+        (Some(pose), Some(c)) if edge_min(&c) >= MIN_MARKER_EDGE_PX => Some((v.frame_id, v.intrinsics, pose, c.map(|[x, y]| [x - 0.5, y - 0.5]))),
+        _ => None,
+    }).collect();
+    if raw.len() < 2 {
+        let mut out = base("not_checked", "reference_seen_in_fewer_than_two_tracked_views");
+        out["views"] = raw.len().into();
+        return out;
+    }
+    // Align: pick the pair (first view, best other view) and shift with the lowest
+    // reprojection error, then align the rest against those corners.
+    let tri = |set: &[CornerView]| -> Option<Vec<Vector3<f64>>> {
+        (0..4).map(|k| {
+            let obs: Vec<Observation> = set.iter().map(|(id, intr, pose, c)| Observation {
+                frame_id: *id, pixel: Vector2::new(c[k][0], c[k][1]), intrinsics: intr, pose }).collect();
+            triangulate_track(&obs, min_parallax_deg, 4.0, 2, 40.0).ok().map(|t| t.point)
+        }).collect()
+    };
+    let error = |pts: &[Vector3<f64>], v: &CornerView, shift: usize| -> f64 {
+        let c = rotated(&v.3, shift);
+        (0..4).map(|k| project(v.1, v.2, &pts[k]).map_or(f64::INFINITY, |q| (q - Vector2::new(c[k][0], c[k][1])).norm())).sum()
+    };
+    let mut best: Option<(f64, usize, usize, Vec<Vector3<f64>>)> = None;
+    for j in 1..raw.len() {
+        for shift in 0..4 {
+            let mut other = raw[j];
+            other.3 = rotated(&other.3, shift);
+            if let Some(pts) = tri(&[raw[0], other]) {
+                let e = error(&pts, &raw[0], 0) + error(&pts, &other, 0);
+                if best.as_ref().map_or(true, |b| e < b.0) { best = Some((e, j, shift, pts)); }
+            }
+        }
+    }
+    let Some((_, _, _, seed)) = best else {
+        let mut out = base("not_checked", "reference_corner_not_triangulated");
+        out["views"] = raw.len().into();
+        return out;
+    };
+    for v in raw.iter_mut().skip(1) {
+        let shift = (0..4).min_by(|&a, &b| error(&seed, v, a).total_cmp(&error(&seed, v, b))).unwrap_or(0);
+        v.3 = rotated(&v.3, shift);
+    }
+    // If the seed's edge 1-2 is the metric long side, rotate every view by one.
+    let side = |a: usize, b: usize| (seed[a] - seed[b]).norm();
+    if side(0, 1) + side(2, 3) > side(1, 2) + side(3, 0) {
+        for v in raw.iter_mut() { v.3 = rotated(&v.3, 1); }
+    }
+    let (w, h) = (reference.width_m, reference.height_m);
+    let diagonal = w.hypot(h);
+    // Each side and both diagonals over their true lengths: six estimates of the scale ratio.
+    let shape = move |p: &[Vector3<f64>]| -> (f64, f64) {
+        let truth = [w, h, w, h];
+        let estimates: Vec<f64> = (0..4).map(|i| (p[i] - p[(i + 1) % 4]).norm() / truth[i])
+            .chain([(p[0] - p[2]).norm() / diagonal, (p[1] - p[3]).norm() / diagonal]).collect();
+        let mean = estimates.iter().sum::<f64>() / 6.0;
+        (mean, estimates.iter().map(|e| (e / mean - 1.0).abs()).fold(0.0, f64::max))
+    };
+    let mut out = solve_and_judge(&base, &raw, min_parallax_deg, shape, |m| m, "measured_scale_ratio");
+    if let Some(m) = out.get("measured_scale_ratio").and_then(Value::as_f64) {
+        // The measured sheet in metres (AR scale), short side first.
+        out["measured_width_m"] = (m * w).into();
+        out["measured_height_m"] = (m * h).into();
+    }
+    out
+}
+
+/// Triangulate the four corners with the AR poses, estimate the scale ratio with
+/// an AR-prior plus jackknife uncertainty, and judge it. `shape` returns the
+/// size statistic and its relative spread from four 3D corners; `ratio_of` turns
+/// the statistic into the AR-to-reference ratio.
+fn solve_and_judge(base: &dyn Fn(&str, &str) -> Value, used: &[CornerView], min_parallax_deg: f64,
+                   shape: impl Fn(&[Vector3<f64>]) -> (f64, f64), ratio_of: impl Fn(f64) -> f64, size_key: &str) -> Value {
+    type Solved = (f64, f64, f64, f64, Vec<i64>);
+    let solve = |subset: &[&CornerView]| -> Result<Solved, &'static str> {
+        let mut corners = Vec::with_capacity(4);
+        for k in 0..4 {
+            let obs: Vec<Observation> = subset.iter().map(|(id, intr, pose, c)| Observation {
+                frame_id: *id, pixel: Vector2::new(c[k][0], c[k][1]),
+                intrinsics: intr, pose }).collect();
+            corners.push(triangulate_track(&obs, min_parallax_deg, 2.0, 2, 20.0).map_err(|e| e.as_str())?);
+        }
+        let p: Vec<_> = corners.iter().map(|t| t.point).collect();
+        let (mean, spread) = shape(&p);
         // Views every corner's triangulation kept (outlier views are pruned).
-        let kept: Vec<i64> = subset.iter().map(|(v, ..)| v.frame_id)
+        let kept: Vec<i64> = subset.iter().map(|(id, ..)| *id)
             .filter(|id| corners.iter().all(|t| t.frame_ids.contains(id))).collect();
         Ok((mean, spread, corners.iter().map(|t| t.max_parallax_deg).fold(f64::MAX, f64::min),
             corners.iter().map(|t| t.reprojection_rmse_px).fold(0.0, f64::max), kept))
     };
-    let all: Vec<&(&View, &Pose, &Detection)> = used.iter().collect();
+    let all: Vec<&CornerView> = used.iter().collect();
     let (mean, spread, parallax, rmse, kept) = match solve(&all) {
         Ok(v) => v,
         Err(e) => {
@@ -119,11 +238,11 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
             return out;
         }
     };
-    let ratio = mean / reference.side_length_m;
+    let ratio = ratio_of(mean);
     // Uncertainty: the AR prior's common-scale term plus a leave-one-view-out
     // (jackknife) term for per-view detection and pose noise.
-    let used: Vec<_> = used.iter().filter(|(v, ..)| kept.contains(&v.frame_id)).collect();
-    let centres: Vec<_> = used.iter().map(|(_, pose, _)| pose.center()).collect();
+    let used: Vec<_> = used.iter().filter(|(id, ..)| kept.contains(id)).collect();
+    let centres: Vec<_> = used.iter().map(|(_, _, pose, _)| pose.center()).collect();
     let centroid = centres.iter().sum::<nalgebra::Vector3<f64>>() / centres.len() as f64;
     let moment = centres.iter().map(|c| (c - centroid).norm_squared()).sum::<f64>().sqrt();
     let sigma_gauge = if moment > 0.0 { PosePrior::default().sigma_center_m / moment } else { f64::INFINITY };
@@ -133,7 +252,7 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
         for skip in 0..n {
             let subset: Vec<_> = used.iter().enumerate().filter(|(i, _)| *i != skip).map(|(_, u)| *u).collect();
             if let Ok((m, ..)) = solve(&subset) {
-                leave_out.push(m / reference.side_length_m);
+                leave_out.push(ratio_of(m));
             }
         }
     }
@@ -160,7 +279,7 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
         base("consistent", "ar_scale_matches_reference")
     };
     out["views"] = n.into();
-    out["measured_side_m"] = mean.into();
+    out[size_key] = mean.into();
     out["ar_to_reference_ratio"] = ratio.into();
     out["ratio_sigma"] = sigma.into();
     out["ratio_sigma_ar_prior"] = sigma_gauge.into();
@@ -253,5 +372,54 @@ mod tests {
         let views = [View { frame_id: 0, intrinsics: &k, pose: Some(&poses[0]), detections: &dets[0] }];
         let reference = Reference { dictionary: "DICT_4X4_50".into(), marker_id: 0, side_length_m: 0.2 };
         assert_eq!(check(&views, &reference, 1.0)["verdict"], "not_checked");
+    }
+
+    fn sheet_run(world_scale: f64) -> Value {
+        let k = intrinsics();
+        let (w, h) = (0.2159, 0.2794);
+        // Letter sheet 1.5 m away, portrait; corners clockwise from top-left.
+        let sheet = [Vector3::new(-w / 2.0, -h / 2.0, 1.5), Vector3::new(w / 2.0, -h / 2.0, 1.5),
+                     Vector3::new(w / 2.0, h / 2.0, 1.5), Vector3::new(-w / 2.0, h / 2.0, 1.5)];
+        let mut poses = Vec::new();
+        let mut corners = Vec::new();
+        for i in 0..9 {
+            let x = -0.4 + 0.1 * i as f64;
+            let mut rows = [[0.0; 4]; 4];
+            for a in 0..3 { rows[a][a] = 1.0; }
+            rows[0][3] = x * world_scale;
+            rows[3][3] = 1.0;
+            poses.push(Pose::from_rows(&rows).unwrap());
+            let c = sheet.map(|m| { let c = m - Vector3::new(x, 0.0, 0.0); [k.fx * c.x / c.z + k.cx, k.fy * c.y / c.z + k.cy] });
+            // Every third view starts from the opposite short edge, as a detector may.
+            // Detector convention (pixel i covers [i, i+1]); views start at varied corners,
+            // including the long edge first as an oblique view can produce.
+            let c = c.map(|[x, y]| [x + 0.5, y + 0.5]);
+            corners.push(rotated(&c, [0, 2, 1, 3, 0][i % 5]));
+        }
+        let views: Vec<SheetView> = poses.iter().zip(&corners).enumerate().map(|(i, (p, c))| SheetView {
+            frame_id: i as i64, intrinsics: &k, pose: Some(p), corners: Some(*c) }).collect();
+        check_sheet(&views, &SheetReference { reference: "us_letter".into(), width_m: w, height_m: h }, 1.0)
+    }
+
+    #[test]
+    fn sheet_at_true_scale_is_consistent_despite_corner_order() {
+        let out = sheet_run(1.0);
+        assert_eq!(out["verdict"], "consistent", "{out}");
+        assert!((out["ar_to_reference_ratio"].as_f64().unwrap() - 1.0).abs() < 1e-6, "{out}");
+        assert!((out["measured_width_m"].as_f64().unwrap() - 0.2159).abs() < 1e-6);
+        assert!(out["verified_within"].as_f64().unwrap() > 0.0);
+    }
+
+    #[test]
+    fn sheet_catches_gross_scale_error() {
+        let out = sheet_run(1.15);
+        assert_eq!(out["verdict"], "inconsistent", "{out}");
+        assert!((out["ar_to_reference_ratio"].as_f64().unwrap() - 1.15).abs() < 1e-3, "{out}");
+    }
+
+    #[test]
+    fn marker_report_keeps_its_fields() {
+        let out = run(1.0);
+        assert!(out.get("measured_side_m").is_some() && out.get("measured_size").is_none(), "{out}");
     }
 }

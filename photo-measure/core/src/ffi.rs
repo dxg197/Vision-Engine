@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 
 use crate::quick::{self, QuickResult};
 use crate::reconstruct::{Request, ENGINE};
+use crate::reference::{self, ReferenceRequest};
 
 /// Interface version; bump on any incompatible change to these functions.
 pub const ABI_VERSION: u32 = 1;
@@ -153,6 +154,62 @@ pub unsafe extern "C" fn pm_quick(call_json: *const c_char) -> *mut c_char {
     })
 }
 
+/// No-tap 2D calibration: find a sheet of paper in one RGB8 photo, decide
+/// which reference size it is, and calibrate the photo plane from it.
+///
+/// `rgb` points to `length` bytes of tightly packed RGB8 rows; `length` must
+/// equal `width * height * 3`, each side must be 16 to 4096 px (1024 px with
+/// `"profile": "diamond-mobile"`); larger images are rejected, not truncated.
+/// `options_json` may be null or an object with optional members `profile`,
+/// `intrinsics` (`{fx, fy, cx, cy, width, height}`, scaled to the image when
+/// the raster differs in size only), `references` (allowed names, default
+/// `["us_letter", "a4", "us_legal"]`) and `detector` (the JS detector options).
+///
+/// Returns `{"ok": {reference, reference_size_m, corners, score, aspect,
+/// reference_score, method, measured_aspect, alternatives, calibration,
+/// calibration_error, review_required: true, accuracy_validated: false}}`,
+/// `{"ok": null, "reason", "detection", "alternatives", "measured_aspect"}`
+/// when nothing is decided, or `{"error": ...}` for invalid input.
+///
+/// # Safety
+/// `rgb` must point to `length` readable bytes (it may be null only when
+/// `length` is 0, which is rejected); `options_json` must be null or a valid
+/// NUL-terminated string, for the duration of the call.
+#[no_mangle]
+pub unsafe extern "C" fn pm_detect_reference(rgb: *const u8, length: usize, width: u32, height: u32,
+                                             options_json: *const c_char) -> *mut c_char {
+    guarded(|| {
+        let request: ReferenceRequest = if options_json.is_null() {
+            ReferenceRequest::default()
+        } else {
+            let text = match read_str(options_json, "options") {
+                Ok(t) => t,
+                Err(e) => return e,
+            };
+            match serde_json::from_str(text) {
+                Ok(r) => r,
+                Err(e) => return error(format!("invalid options: {e}")),
+            }
+        };
+        if rgb.is_null() {
+            return error("the pixel buffer is missing");
+        }
+        let expected = (width as u64) * (height as u64) * 3;
+        if length as u64 != expected {
+            return error(format!("the pixel buffer must be width x height x 3 = {expected} bytes of RGB8 (got {length})"));
+        }
+        let max_edge = crate::limits::reference_max_edge(request.profile);
+        if width.max(height) > max_edge {
+            return error(format!("the image must be at most {max_edge} pixels on its longest side (got {width}x{height}); downscale it first"));
+        }
+        let pixels = std::slice::from_raw_parts(rgb, length);
+        match reference::detect_reference(pixels, width, height, &request) {
+            Ok(outcome) => outcome.to_json(),
+            Err(e) => error(e.to_string()),
+        }
+    })
+}
+
 /// Release a string returned by any `pm_*` function. Null is ignored.
 ///
 /// # Safety
@@ -196,6 +253,32 @@ mod tests {
         assert!(quick_call(&null_options)["error"].is_string(), "null options must be rejected like JS");
         let unknown = json!({"fn": "nope", "args": []});
         assert!(quick_call(&unknown)["error"].is_string());
+    }
+
+    #[test]
+    fn detect_reference_envelope_and_limits() {
+        unsafe {
+            let px = vec![128u8; 64 * 48 * 3];
+            let none = take(pm_detect_reference(px.as_ptr(), px.len(), 64, 48, std::ptr::null()));
+            assert!(none["ok"].is_null() && none["reason"].is_string(), "{none}");
+            assert!(none.get("error").is_none());
+            let short = take(pm_detect_reference(px.as_ptr(), px.len() - 1, 64, 48, std::ptr::null()));
+            assert!(short["error"].as_str().unwrap().contains("bytes"));
+            assert!(take(pm_detect_reference(std::ptr::null(), 0, 64, 48, std::ptr::null()))["error"].is_string());
+            let mobile = CString::new(r#"{"profile": "diamond-mobile"}"#).unwrap();
+            let wide = vec![0u8; 1025 * 16 * 3];
+            let out = take(pm_detect_reference(wide.as_ptr(), wide.len(), 1025, 16, mobile.as_ptr()));
+            assert!(out["error"].as_str().unwrap().contains("1024"), "{out}");
+            let big = take(pm_detect_reference(px.as_ptr(), 4097 * 4097 * 3, 4097, 4097, std::ptr::null()));
+            assert!(big["error"].as_str().unwrap().contains("4096"), "{big}");
+            for bad in [r#"{"references": ["id1_card"]}"#, r#"{"references": ["napkin"]}"#, r#"{"unknown": 1}"#,
+                        r#"{"intrinsics": {"fx": 0, "fy": 0, "cx": 0, "cy": 0, "width": 64, "height": 48}}"#,
+                        r#"{"detector": {"maxSide": 0}}"#, "[1]"] {
+                let text = CString::new(bad).unwrap();
+                let out = take(pm_detect_reference(px.as_ptr(), px.len(), 64, 48, text.as_ptr()));
+                assert!(out["error"].is_string(), "{bad}: {out}");
+            }
+        }
     }
 
     #[test]

@@ -32,10 +32,41 @@
   const areaEstimate = result => estimate(result, result.area, 2);
   const shape = (tag, attrs = {}, text) => { const el = document.createElementNS(NS, tag); for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, String(v)); if (text !== undefined) el.textContent = text; svg.appendChild(el); return el; };
   function notice(message) { $('notice').textContent = message; $('notice').hidden = !message; }
-  const isPaper = () => $('preset').value !== 'custom';
+  const isPaper = () => ['letter', 'a4'].includes($('preset').value);
+  const isDiagonal = () => $('preset').value === 'diagonal';
+  const isLength = () => $('preset').value === 'length';
+  const needed = () => isLength() ? 2 : 4;
+  function inverse3(m) {
+    const [a, b, c, d, e, f, g, h, i] = m, A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, det = a * A + b * B + c * C;
+    return [A / det, (c * h - b * i) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, (c * d - a * f) / det, C / det, (b * g - a * h) / det, (a * e - b * d) / det];
+  }
+  // Height/width of the marked rectangle from perspective: with the camera's focal length
+  // the homography's two in-plane directions give the true side ratio (they must also
+  // come out perpendicular, which checks the corners and the focal length).
+  function photoAspect() {
+    const H = inverse3(G.calibrateRectangle(state.corners, 1, 1).matrix);
+    const f = window.PhotoExif ? window.PhotoExif.focalPixels(state.exif?.f35, state.width, state.height) : 26 * Math.hypot(state.width, state.height) / Math.hypot(36, 24);
+    const cx = state.width / 2, cy = state.height / 2, r = v => [(v[0] - cx * v[2]) / f, (v[1] - cy * v[2]) / f, v[2]];
+    const a = r([H[0], H[3], H[6]]), b = r([H[1], H[4], H[7]]), n = v => Math.hypot(...v);
+    return {ratio: n(b) / n(a), cos: (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (n(a) * n(b)), fromPhoto: !!state.exif?.f35};
+  }
   // For paper the user may start at any corner: the shorter edge in the image is the
   // paper's short side. A custom rectangle keeps the rule that edge 1 to 2 is its width.
   function dimensions() {
+    if (isLength()) { const L = Number($('refDiagonal').value) * units[$('refUnit').value]; return {width: L, height: L}; }
+    if (isDiagonal()) {
+      const D = Number($('refDiagonal').value) * units[$('refUnit').value], shape = $('refShape').value;
+      if (state.corners.length !== 4) return {width: D / Math.SQRT2, height: D / Math.SQRT2};
+      if (shape === 'photo') {
+        const {ratio, cos} = photoAspect();
+        if (!(Math.abs(cos) <= 0.05)) throw new Error('These corners don\'t form a rectangle for this camera. Check the corners, or choose the screen\'s shape instead.');
+        const w = D / Math.sqrt(1 + ratio * ratio);
+        return {width: w, height: w * ratio};
+      }
+      const a = Number(shape), long = D * a / Math.sqrt(1 + a * a), short = D / Math.sqrt(1 + a * a);
+      const c = state.corners, e = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+      return (e(c[0], c[1]) + e(c[2], c[3])) >= (e(c[1], c[2]) + e(c[3], c[0])) ? {width: long, height: short} : {width: short, height: long};
+    }
     const w = Number($('refWidth').value) * units[$('refUnit').value], h = Number($('refHeight').value) * units[$('refUnit').value];
     if (!isPaper() || state.corners.length !== 4) return {width: w, height: h};
     const c = state.corners, e = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -67,12 +98,33 @@
     render(); return true;
   }
   function areaResult(points){if(!state.calibration)throw Error('Set a valid reference first.');return G.measureArea(state.calibration,points);}
-  function postResults(){if(window.parent===window)return;let results=[];try{if(state.calibration){results=state.measurements.map(m=>({...m,...G.measure(state.calibration,m.a,m.b)})).map(m=>({a:m.a,b:m.b,lengthM:m.length,extrapolated:m.extrapolated,lowM:m.low,highM:m.high,reliable:lengthEstimate(m).reliable}));for(const points of state.areas){const r=areaResult(points);results.push({points,areaM2:r.area,extrapolated:r.extrapolated,lowM2:r.low,highM2:r.high,reliable:areaEstimate(r).reliable});}}}catch{results=[];}const d=dimensions();window.parent.postMessage({type:'photo-measure.planar-results',payload:{results,synthetic:state.demo,width:state.width,height:state.height,referenceCorners:state.corners.map(p=>({...p})),referenceWidthM:d.width,referenceHeightM:d.height}},location.protocol==='file:'?'*':location.origin);}
+  function postResults(){if(window.parent===window)return;let results=[];try{if(state.calibration){results=state.measurements.map(m=>({...m,...G.measure(state.calibration,m.a,m.b)})).map(m=>({a:m.a,b:m.b,lengthM:m.length,extrapolated:m.extrapolated,lowM:m.low,highM:m.high,reliable:lengthEstimate(m).reliable}));for(const points of state.areas){const r=areaResult(points);results.push({points,areaM2:r.area,extrapolated:r.extrapolated,lowM2:r.low,highM2:r.high,reliable:areaEstimate(r).reliable});}}}catch{results=[];}let d={width:null,height:null};try{d=dimensions();}catch{results=[];}const lengthOnly=isLength();window.parent.postMessage({type:'photo-measure.planar-results',payload:{results,synthetic:state.demo,width:state.width,height:state.height,referenceCorners:state.corners.map(p=>({...p})),referenceWidthM:lengthOnly?null:d.width,referenceHeightM:lengthOnly?null:d.height,referenceLengthM:lengthOnly?d.width:null,lengthOnly,referenceKind:$('preset').value}},location.protocol==='file:'?'*':location.origin);}
   function recalibrate() {
     state.calibration = null; state.calibrationError = '';
-    if (state.corners.length !== 4) return;
+    if (state.corners.length !== needed()) return;
+    if (isLength()) {
+      // One known length: a similarity scale, exact only when the surface faces the camera.
+      // Build a square on the segment so the standard calibration and tap error apply.
+      try {
+        const L = Number($('refDiagonal').value) * units[$('refUnit').value], [a, b] = state.corners;
+        if (!(L > 0)) throw new Error('Enter the known length.');
+        const px = Math.hypot(b.x - a.x, b.y - a.y);
+        if (px < 20) throw new Error('Tap two points farther apart.');
+        const perp = {x: -(b.y - a.y), y: b.x - a.x};
+        state.calibration = G.calibrateRectangle([a, b, {x: b.x + perp.x, y: b.y + perp.y}, {x: a.x + perp.x, y: a.y + perp.y}], L, L);
+        state.calibration.lengthOnly = true;
+        paperStatus(`Scale: ${fmt(px / (L / units[$('refUnit').value]))} pixels per ${$('refUnit').value}. This assumes the surface faces the camera; for a photo taken at an angle, use “TV or monitor, 4 corners” or paper.`);
+      } catch (error) { state.calibrationError = error.message; }
+      return;
+    }
     try { const d = dimensions(); state.calibration = G.calibrateRectangle(state.corners, d.width, d.height); }
     catch (error) { state.calibrationError = error.message; }
+    if (isDiagonal() && state.calibration) {
+      const u = $('refUnit').value, d = dimensions(), show = m => fmt(m / units[u]);
+      let note = `Screen ${show(d.width)} × ${show(d.height)} ${u} (width × height) from the ${$('refDiagonal').value} ${u} diagonal.`;
+      if ($('refShape').value === 'photo') note += ` Shape worked out from the photo using the camera's ${state.exif?.f35 ? 'focal length from the photo\'s data' : 'assumed typical focal length'}; picking 16:9 is more reliable for a TV.`;
+      paperStatus(note);
+    }
   }
   function layout() {
     if (!state.loaded) return;
@@ -101,7 +153,7 @@
     if (!state.loaded) return;
     svg.replaceChildren(); svg.setAttribute('viewBox',`0 0 ${state.width} ${state.height}`);
     const s = state.width / Math.max(stage.getBoundingClientRect().width,1);
-    if (state.corners.length > 1) shape(state.corners.length===4?'polygon':'polyline',{points:state.corners.map(p=>`${p.x},${p.y}`).join(' '),fill:state.corners.length===4?'#00bc9030':'none',stroke:'#007662','stroke-width':2.5*s,'stroke-dasharray':`${7*s} ${4*s}`,'pointer-events':'none'});
+    if (state.corners.length > 1) shape(state.corners.length===4&&!isLength()?'polygon':'polyline',{points:state.corners.map(p=>`${p.x},${p.y}`).join(' '),fill:state.corners.length===4&&!isLength()?'#00bc9030':'none',stroke:'#007662','stroke-width':2.5*s,'stroke-dasharray':`${7*s} ${4*s}`,'pointer-events':'none'});
     for (const [i,p] of state.corners.entries()) handle(p,'corner',i,'#007662',String(i+1));
     for (const [i,m] of state.measurements.entries()) {
       shape('line',{x1:m.a.x,y1:m.a.y,x2:m.b.x,y2:m.b.y,stroke:'#e17b18','stroke-width':3*s,'pointer-events':'none'});
@@ -131,12 +183,12 @@
   }
   function render() {
     let instruction='Tap two points on the surface.', step='Measure';
-    if(state.mode==='reference'){step='Reference';instruction=state.corners.length<4?`Tap corner ${state.corners.length+1} of 4. ${state.corners.length===1?'Corner 1 to 2 is the width.':'Continue around the rectangle.'}`:'Adjust the corners or dimensions to make a valid rectangle.';}
+    if(state.mode==='reference'){step='Reference';instruction=isLength()?(state.corners.length<2?`Tap end ${state.corners.length+1} of 2 of the known length.`:'Drag an end to adjust it.'):state.corners.length<4?`Tap corner ${state.corners.length+1} of 4. ${state.corners.length===1?'Corner 1 to 2 is the width.':'Continue around the rectangle.'}`:'Adjust the corners or dimensions to make a valid rectangle.';}
     else if(state.measureKind==='area'){step='Area';instruction=`Tap corners around the outline (${state.areaPoints.length} placed), then finish the area.`;}
     else if(state.start)instruction='Tap the other end of this length or gap.';
     if(state.pan){step='Move';instruction='Drag to move the zoomed image. Tap “Move image” again to place points.';}
     $('instruction').textContent=instruction;$('stepLabel').textContent=step;
-    $('calibrationBadge').textContent=state.calibration?'Reference ready':`${state.corners.length}/4 corners`;
+    $('calibrationBadge').textContent=state.calibration?'Reference ready':(isLength()?`${state.corners.length}/2 points`:`${state.corners.length}/4 corners`);
     $('calibrationBadge').classList.toggle('pending',!state.calibration);
     const measurementsValid=!!state.calibration&&(state.measurements.length+state.areas.length)>0&&state.measurements.every(m=>{try{G.measure(state.calibration,m.a,m.b);return true;}catch{return false;}})&&state.areas.every(p=>{try{areaResult(p);return true;}catch{return false;}});
     $('measureButton').disabled=!state.calibration;$('exportButton').disabled=!measurementsValid;
@@ -149,7 +201,7 @@
   function addPoint(p) {
     if(!state.loaded)return;state.pan=false;notice('');
     if(state.mode==='reference'){
-      if(state.corners.length===4){notice('Drag a corner to adjust it, or mark the reference again.');return;}
+      if(state.corners.length===needed()){notice('Drag a corner to adjust it, or mark the reference again.');return;}
       state.corners.push(p);recalibrate();
       if(state.calibration){state.mode='measure';notice('Reference set. Select two points on this same surface.');}
       else if(state.calibrationError)notice(state.calibrationError+' Drag a corner to fix it, or undo the last point.');
@@ -184,7 +236,7 @@
   svg.addEventListener('pointercancel',()=>{state.drag=null;render();});
   $('addCoordinate').addEventListener('click',()=>{const x=Number($('coordX').value),y=Number($('coordY').value);if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>100||y<0||y>100){notice('Enter coordinates from 0 to 100 percent.');return;}addPoint({x:x/100*state.width,y:y/100*state.height});});
   $('findPaper').addEventListener('click',()=>{state.pan=false;notice('Looking for the paper…');setTimeout(()=>findPaper(false),20);});
-  $('referenceButton').addEventListener('click',()=>{state.mode='reference';state.corners=[];state.measurements=[];state.areas=[];state.areaPoints=[];state.measureKind='length';state.start=null;state.calibration=null;state.pan=false;notice('Select the rectangle’s corners in order. The first edge is its width.');render();});
+  $('referenceButton').addEventListener('click',()=>{state.mode='reference';state.corners=[];state.measurements=[];state.areas=[];state.areaPoints=[];state.measureKind='length';state.start=null;state.calibration=null;state.pan=false;notice(isLength()?'Tap the two ends of the known length.':isPaper()?'Tap the paper’s four corners in order, starting anywhere.':isDiagonal()?'Tap the four corners of the screen in order.':'Select the rectangle’s corners in order. The first edge is its width.');render();});
   $('measureButton').addEventListener('click',()=>{state.mode='measure';state.measureKind='length';state.areaPoints=[];state.start=null;state.pan=false;notice('');render();});
   $('areaButton').addEventListener('click',()=>{state.mode='measure';state.measureKind='area';state.areaPoints=[];state.start=null;state.pan=false;notice('Mark the outline in order. Select at least three corners, then finish.');render();});
   $('finishArea').addEventListener('click',()=>{try{areaResult(state.areaPoints);state.areas.push(state.areaPoints.map(p=>({...p})));state.areaPoints=[];state.measureKind='length';notice('Area measured on the reference plane.');render();}catch(error){notice(error.message+' Undo a point or start the outline again.');}});
@@ -192,10 +244,13 @@
   $('panButton').addEventListener('click',()=>{state.pan=!state.pan;render();});
   $('zoom').addEventListener('change',()=>{state.zoom=Number($('zoom').value);layout();});
   $('outputUnit').addEventListener('change',render);
-  function updateDimensions(){recalibrate();if(state.calibration&&state.corners.length===4)state.mode='measure';notice(state.calibrationError);render();}
-  for(const id of ['refWidth','refHeight'])$(id).addEventListener('input',()=>{$('preset').value='custom';updateDimensions();});
-  $('refUnit').addEventListener('change',()=>{const next=$('refUnit').value;for(const id of ['refWidth','refHeight'])$(id).value=Number((Number($(id).value)*units[state.refUnit]/units[next]).toPrecision(10));state.refUnit=next;updateDimensions();});
-  $('preset').addEventListener('change',()=>{const preset=$('preset').value;if(preset==='letter'){$('refWidth').value=8.5;$('refHeight').value=11;$('refUnit').value='in';}else if(preset==='a4'){$('refWidth').value=21;$('refHeight').value=29.7;$('refUnit').value='cm';}state.refUnit=$('refUnit').value;updateDimensions();});
+  function updateDimensions(){recalibrate();if(state.calibration&&state.corners.length===needed())state.mode='measure';notice(state.calibrationError);render();}
+  for(const id of ['refWidth','refHeight'])$(id).addEventListener('input',()=>{$('preset').value='custom';showPreset();updateDimensions();});
+  for(const id of ['refDiagonal','refShape'])$(id).addEventListener('input',updateDimensions);
+  function showPreset(){const diag=isDiagonal()||isLength();$('diagonalRow').hidden=!diag;document.querySelector('label[for="refShape"]').hidden=isLength();document.querySelector('label[for="refDiagonal"]').firstChild.textContent=isLength()?'Known length':'Diagonal';for(const id of ['refWidth','refHeight'])document.querySelector(`label[for="${id}"]`).hidden=diag;$('findPaper').hidden=!isPaper();$('referenceButton').textContent=isPaper()?'Tap corners myself':'Mark reference corners';
+    if(isLength())paperStatus('Tap the two ends of something whose length you know, such as two opposite corners of a TV screen. Take the photo facing the surface squarely.');else if(diag)paperStatus('Tap the four corners of the screen itself, not the frame around it.');else if(isPaper())paperStatus('Keep the paper flat, fully in view and close to what you measure. Lengths are measured on the paper\'s surface (the wall).');else paperStatus('Tap the rectangle\'s corners in order; the edge from 1 to 2 is its width.');}
+  $('refUnit').addEventListener('change',()=>{const next=$('refUnit').value;for(const id of ['refWidth','refHeight','refDiagonal'])$(id).value=Number((Number($(id).value)*units[state.refUnit]/units[next]).toPrecision(10));state.refUnit=next;updateDimensions();});
+  $('preset').addEventListener('change',()=>{const preset=$('preset').value,wasLength=state.lengthPreset;state.lengthPreset=isLength();if(preset==='letter'){$('refWidth').value=8.5;$('refHeight').value=11;$('refUnit').value='in';}else if(preset==='a4'){$('refWidth').value=21;$('refHeight').value=29.7;$('refUnit').value='cm';}else if((preset==='diagonal'||preset==='length')&&state.refUnit!=='in'){$('refDiagonal').value=Number((Number($('refDiagonal').value)*units[state.refUnit]/units.in).toPrecision(10));$('refUnit').value='in';}if($('refUnit').value!==state.refUnit&&(preset==='letter'||preset==='a4'))$('refDiagonal').value=Number((Number($('refDiagonal').value)*units[state.refUnit]/units[$('refUnit').value]).toPrecision(10));state.refUnit=$('refUnit').value;showPreset();if(state.loaded&&(state.corners.length!==needed()||wasLength!==state.lengthPreset)){state.mode='reference';state.corners=[];state.measurements=[];state.areas=[];state.areaPoints=[];state.start=null;}updateDimensions();});
   async function setPhoto(src,title,isDemo=false){
     const loadId=++state.loadId;const img=new Image();img.src=src;await img.decode();if(loadId!==state.loadId)return false;
     if(!img.naturalWidth||!img.naturalHeight)throw Error('This image has no readable dimensions.');
@@ -206,14 +261,16 @@
     state.width=canvas.width;state.height=canvas.height;state.title=title;state.demo=isDemo;state.loaded=true;state.corners=[];state.calibration=null;state.measurements=[];state.areas=[];state.areaPoints=[];state.measureKind='length';state.start=null;state.mode='reference';state.zoom=1;state.pan=false;state.calibrationError='';$('zoom').value='1';viewport.scrollLeft=0;viewport.scrollTop=0;
     photo.alt=isDemo?'Illustrated flat surface with a sheet of letter paper and a flat panel':'Your selected photo with measurement overlays';
     notice(isDemo?'':'Looking for the paper…');layout();render();
-    if(!isDemo){if(isPaper())setTimeout(()=>findPaper(true),20);else notice('Enter your reference rectangle’s actual width and height, then tap its four corners.');}
+    if(isDemo)state.exif=null;
+    if(!isDemo){if(isPaper())setTimeout(()=>findPaper(true),20);else if(isLength())notice('Tap the two ends of the known length.');else if(isDiagonal())notice('Tap the four corners of the screen, going around it.');else notice('Enter your reference rectangle’s actual width and height, then tap its four corners.');}
     return true;
   }
   async function loadFile(event){
     const file=event.target.files[0];if(!file)return;
     if(file.size>40*1024*1024){notice('Please choose an image under 40 MB.');event.target.value='';return;}
     const url=URL.createObjectURL(file);
-    try{await setPhoto(url,file.name,false);}catch{notice('This browser could not read the image. Try a JPEG, PNG, or WebP photo.');}
+    let exif=null;try{exif=window.PhotoExif?window.PhotoExif.focal(await file.slice(0,1<<20).arrayBuffer()):null;}catch{exif=null;}
+    try{const previous=state.exif;state.exif=exif;if(!await setPhoto(url,file.name,false))state.exif=previous;}catch{notice('This browser could not read the image. Try a JPEG, PNG, or WebP photo.');}
     finally{URL.revokeObjectURL(url);event.target.value='';}
   }
   $('fileInput').addEventListener('change',loadFile);$('cameraInput').addEventListener('change',loadFile);
@@ -235,7 +292,8 @@
   }
   async function loadDemo(){
     try{const loaded=await setPhoto('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(demoSvg()),'Practice image · illustration',true);if(!loaded)return;
-      $('preset').value='letter';$('refWidth').value=8.5;$('refHeight').value=11;$('refUnit').value='in';$('outputUnit').value='in';state.refUnit='in';
+      if(state.refUnit!=='in')$('refDiagonal').value=Number((Number($('refDiagonal').value)*units[state.refUnit]/units.in).toPrecision(10));
+      $('preset').value='letter';$('refWidth').value=8.5;$('refHeight').value=11;$('refUnit').value='in';$('outputUnit').value='in';state.refUnit='in';state.lengthPreset=false;showPreset();
       state.corners=[[14,40],[41.94,40],[41.94,61.59],[14,61.59]].map(([x,y])=>demoPoint(x,y));recalibrate();state.measurements=[{a:demoPoint(49,15),b:demoPoint(81,15)}];state.mode='measure';notice('Example calibrated with a sheet of letter paper: the panel is about 12.6 in wide. Take a photo to measure your own.');render();
     }catch(error){notice('Could not load the example: '+error.message);}
   }
@@ -248,10 +306,11 @@
     const label=(text,x,y)=>{ctx.font=`600 ${font}px system-ui`;const w=ctx.measureText(text).width+font;const xx=Math.max(0,Math.min(c.width-w,x-w/2));const yy=Math.max(font*1.5,Math.min(state.height,y));ctx.fillStyle='#102c35';ctx.fillRect(xx,yy-font*1.5,w,font*1.8);ctx.fillStyle='#fff';ctx.fillText(text,xx+font/2,yy-font*.2);};
     state.measurements.forEach((m,i)=>{let result;try{result=G.measure(state.calibration,m.a,m.b);}catch{return;}ctx.strokeStyle='#e18a25';ctx.beginPath();ctx.moveTo(m.a.x,m.a.y);ctx.lineTo(m.b.x,m.b.y);ctx.stroke();for(const p of [m.a,m.b]){ctx.beginPath();ctx.arc(p.x,p.y,font*.25,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.stroke();}label(`${i+1}: ${lengthEstimate(result).tag}`,(m.a.x+m.b.x)/2,(m.a.y+m.b.y)/2-font*.4);});
     state.areas.forEach((points,i)=>{ctx.beginPath();points.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle='#178bb82c';ctx.fill();ctx.strokeStyle='#176586';ctx.stroke();label(`Area ${i+1}: ${areaEstimate(areaResult(points)).tag}`,points.reduce((a,p)=>a+p.x,0)/points.length,points.reduce((a,p)=>a+p.y,0)/points.length);});
-    ctx.fillStyle='#102c35';ctx.fillRect(0,state.height,c.width,footerHeight);ctx.fillStyle='#fff';ctx.font=`600 ${font}px system-ui`;ctx.fillText(`Photo Measure${state.demo?' · PRACTICE ILLUSTRATION':''}`,font,state.height+font*1.6);ctx.font=`${font*.82}px system-ui`;ctx.fillText(`Reference: ${$('refWidth').value} × ${$('refHeight').value} ${$('refUnit').value} · perspective corrected`,font,state.height+font*3);ctx.fillText('Estimates on one flat surface. Real-world accuracy unvalidated.',font,state.height+font*4.3);ctx.fillText('Camera distance and depth are not measured.',font,state.height+font*5.4);
+    ctx.fillStyle='#102c35';ctx.fillRect(0,state.height,c.width,footerHeight);ctx.fillStyle='#fff';ctx.font=`600 ${font}px system-ui`;ctx.fillText(`Photo Measure${state.demo?' · PRACTICE ILLUSTRATION':''}`,font,state.height+font*1.6);ctx.font=`${font*.82}px system-ui`;ctx.fillText(`Reference: ${isLength()?`${$('refDiagonal').value} ${$('refUnit').value} length (surface facing the camera)`:isDiagonal()?`${$('refDiagonal').value} ${$('refUnit').value} diagonal`:`${$('refWidth').value} × ${$('refHeight').value} ${$('refUnit').value}`}${isLength()?'':' · perspective corrected'}`,font,state.height+font*3);ctx.fillText('Estimates on one flat surface. Real-world accuracy unvalidated.',font,state.height+font*4.3);ctx.fillText('Camera distance and depth are not measured.',font,state.height+font*5.4);
     c.toBlob(blob=>{if(!blob){notice('The image could not be exported.');return;}if(window.parent!==window){const reader=new FileReader();reader.onload=()=>{window.parent.postMessage({type:'photo-measure.save-file',base64:String(reader.result).split(',')[1]},location.protocol==='file:'?'*':location.origin);notice('Annotated image prepared for saving.');};reader.readAsDataURL(blob);return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-measure-estimates.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);notice('Annotated image prepared. Your browser may open it or save it to Downloads.');},'image/png');
   });
   new ResizeObserver(layout).observe(viewport);
   if(window.parent!==window){document.body.classList.add('embedded');new ResizeObserver(()=>{window.parent.postMessage({type:'photo-measure.planar-height',height:Math.ceil(document.body.getBoundingClientRect().height)},location.protocol==='file:'?'*':location.origin);}).observe(document.body);}
+  state.lengthPreset=isLength();showPreset();
   loadDemo();
 })();
