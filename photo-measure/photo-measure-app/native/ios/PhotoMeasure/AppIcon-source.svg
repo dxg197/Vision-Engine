@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f6b68"/><stop offset="1" stop-color="#0c2a2d"/></linearGradient>
+ <linearGradient id="ru" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd966"/><stop offset="1" stop-color="#f0ad2e"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<g fill="none" stroke="#a7edcf" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" opacity="0.95">
+ <path d="M170 330V170H330"/><path d="M694 170H854V330"/><path d="M854 694V854H694"/><path d="M330 854H170V694"/>
+</g>
+<g transform="translate(512 512) rotate(-45)">
+ <rect x="-320" y="-95" width="640" height="190" rx="26" fill="#06191b" opacity="0.35" transform="translate(14 22)"/>
+ <rect x="-320" y="-95" width="640" height="190" rx="26" fill="url(#ru)"/>
+ <rect x="-320" y="40" width="640" height="55" rx="0" fill="#000" opacity="0.06"/>
+ <g stroke="#3a2a06" stroke-width="10" stroke-linecap="round"><line x1="-280" y1="-95" x2="-280" y2="-25"/><line x1="-240" y1="-95" x2="-240" y2="-63"/><line x1="-200" y1="-95" x2="-200" y2="-47"/><line x1="-160" y1="-95" x2="-160" y2="-63"/><line x1="-120" y1="-95" x2="-120" y2="-25"/><line x1="-80" y1="-95" x2="-80" y2="-63"/><line x1="-40" y1="-95" x2="-40" y2="-47"/><line x1="0" y1="-95" x2="0" y2="-63"/><line x1="40" y1="-95" x2="40" y2="-25"/><line x1="80" y1="-95" x2="80" y2="-63"/><line x1="120" y1="-95" x2="120" y2="-47"/><line x1="160" y1="-95" x2="160" y2="-63"/><line x1="200" y1="-95" x2="200" y2="-25"/><line x1="240" y1="-95" x2="240" y2="-63"/><line x1="280" y1="-95" x2="280" y2="-47"/></g>
+ <circle cx="262" cy="30" r="20" fill="#0c2a2d" opacity="0.85"/>
+</g>
+</svg>

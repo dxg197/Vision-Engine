@@ -70,8 +70,8 @@ final class MeasureWebViewController: UIViewController, WKScriptMessageHandler, 
               let action = body["action"] as? String else { return }
         switch action {
         case "capture":
-            guard let mode = body["mode"] as? String, ["distance", "box", "room", "scan"].contains(mode) else {
-                sendError("invalid_mode", "Select distance, box, room, or 3D scan capture."); return
+            guard let mode = body["mode"] as? String, ["distance", "box", "room", "scan", "photo", "aim", "live"].contains(mode) else {
+                sendError("invalid_mode", "Select distance, box, room, 3D scan, photo, or aim capture."); return
             }
             startCapture(mode: mode)
         case "saveFile": saveFile(body)
@@ -102,9 +102,12 @@ final class MeasureWebViewController: UIViewController, WKScriptMessageHandler, 
                     self.send(result)
                 }
             }
-            let controller: UIViewController = mode == "scan"
-                ? SpatialCaptureViewController(completion: onComplete)
-                : ARMeasureViewController(mode: mode, completion: onComplete)
+            let controller: UIViewController
+            switch mode {
+            case "scan": controller = SpatialCaptureViewController(completion: onComplete)
+            case "photo", "aim", "live": controller = SensorCameraViewController(mode: mode, completion: onComplete)
+            default: controller = ARMeasureViewController(mode: mode, completion: onComplete)
+            }
             controller.modalPresentationStyle = .fullScreen
             self.present(controller, animated: true)
         }

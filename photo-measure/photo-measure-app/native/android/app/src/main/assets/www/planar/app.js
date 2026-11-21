@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const G = window.PhotoGeometry;
   const units = {mm: .001, cm: .01, m: 1, in: .0254, ft: .3048};
-  const state = {width: 1000, height: 680, corners: [], calibration: null, mode: 'measure', start: null, measurements: [], zoom: 1, pan: false, drag: null, demo: true, title: 'Practice image · illustration', loaded: false, loadId: 0, refUnit: 'cm', calibrationError: '', measureKind:'length', areaPoints:[], areas:[]};
+  const state = {width: 1000, height: 680, corners: [], calibration: null, mode: 'measure', start: null, measurements: [], zoom: 1, pan: false, drag: null, demo: true, title: 'Practice image · illustration', loaded: false, loadId: 0, refUnit: 'in', calibrationError: '', measureKind:'length', areaPoints:[], areas:[]};
   const svg = $('overlay'), photo = $('photo'), viewport = $('viewport'), stage = $('imageStage');
   const NS = 'http://www.w3.org/2000/svg';
   const fmt = n => new Intl.NumberFormat(undefined, {maximumSignificantDigits: 3}).format(n);
@@ -32,7 +32,40 @@
   const areaEstimate = result => estimate(result, result.area, 2);
   const shape = (tag, attrs = {}, text) => { const el = document.createElementNS(NS, tag); for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, String(v)); if (text !== undefined) el.textContent = text; svg.appendChild(el); return el; };
   function notice(message) { $('notice').textContent = message; $('notice').hidden = !message; }
-  function dimensions() { return {width: Number($('refWidth').value) * units[$('refUnit').value], height: Number($('refHeight').value) * units[$('refUnit').value]}; }
+  const isPaper = () => $('preset').value !== 'custom';
+  // For paper the user may start at any corner: the shorter edge in the image is the
+  // paper's short side. A custom rectangle keeps the rule that edge 1 to 2 is its width.
+  function dimensions() {
+    const w = Number($('refWidth').value) * units[$('refUnit').value], h = Number($('refHeight').value) * units[$('refUnit').value];
+    if (!isPaper() || state.corners.length !== 4) return {width: w, height: h};
+    const c = state.corners, e = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const first = (e(c[0], c[1]) + e(c[2], c[3])) / 2, second = (e(c[1], c[2]) + e(c[3], c[0])) / 2;
+    const short = Math.min(w, h), long = Math.max(w, h);
+    return first <= second ? {width: short, height: long} : {width: long, height: short};
+  }
+  function paperStatus(text) { $('paperStatus').textContent = text; }
+  // Look for the reference sheet in the loaded photo and place its corners.
+  function findPaper(auto) {
+    if (!state.loaded || state.demo && auto) return false;
+    if (!window.PaperDetector) { paperStatus('Automatic paper finding is unavailable here. Tap the corners yourself.'); return false; }
+    const c = document.createElement('canvas'); c.width = state.width; c.height = state.height;
+    const ctx = c.getContext('2d', {willReadFrequently: true}); ctx.drawImage(photo, 0, 0, state.width, state.height);
+    let found = null;
+    try { found = window.PaperDetector.detectPaper(ctx.getImageData(0, 0, state.width, state.height)); } catch { found = null; }
+    if (!found) {
+      state.mode = 'reference';
+      paperStatus('Couldn\'t find the paper. Make sure all four corners are in view, or tap them yourself.');
+      notice('Couldn\'t find the paper automatically. Tap its four corners.');
+      render(); return false;
+    }
+    state.corners = found.corners.map(p => ({x: p.x, y: p.y})); state.measurements = []; state.areas = []; state.areaPoints = []; state.start = null;
+    recalibrate();
+    if (!state.calibration) { state.mode = 'reference'; notice((state.calibrationError || 'The paper corners are not usable.') + ' Drag a corner to fix it.'); render(); return false; }
+    state.mode = 'measure'; state.measureKind = 'length';
+    paperStatus('Paper found. Check that the green outline sits on the paper\'s edges; drag a corner to adjust it.');
+    notice('Found the paper. Check the corners, then tap two points to measure.');
+    render(); return true;
+  }
   function areaResult(points){if(!state.calibration)throw Error('Set a valid reference first.');return G.measureArea(state.calibration,points);}
   function postResults(){if(window.parent===window)return;let results=[];try{if(state.calibration){results=state.measurements.map(m=>({...m,...G.measure(state.calibration,m.a,m.b)})).map(m=>({a:m.a,b:m.b,lengthM:m.length,extrapolated:m.extrapolated,lowM:m.low,highM:m.high,reliable:lengthEstimate(m).reliable}));for(const points of state.areas){const r=areaResult(points);results.push({points,areaM2:r.area,extrapolated:r.extrapolated,lowM2:r.low,highM2:r.high,reliable:areaEstimate(r).reliable});}}}catch{results=[];}const d=dimensions();window.parent.postMessage({type:'photo-measure.planar-results',payload:{results,synthetic:state.demo,width:state.width,height:state.height,referenceCorners:state.corners.map(p=>({...p})),referenceWidthM:d.width,referenceHeightM:d.height}},location.protocol==='file:'?'*':location.origin);}
   function recalibrate() {
@@ -150,6 +183,7 @@
   svg.addEventListener('pointerup',event=>{const d=state.drag;state.drag=null;if(!d)return;if(!d.moved&&(d.role==='tap'||(state.mode==='measure'&&d.role!=='pan'&&d.role!=='start')))addPoint(pointFromEvent(event));else{if(state.calibrationError)notice(state.calibrationError);else notice('');render();}});
   svg.addEventListener('pointercancel',()=>{state.drag=null;render();});
   $('addCoordinate').addEventListener('click',()=>{const x=Number($('coordX').value),y=Number($('coordY').value);if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>100||y<0||y>100){notice('Enter coordinates from 0 to 100 percent.');return;}addPoint({x:x/100*state.width,y:y/100*state.height});});
+  $('findPaper').addEventListener('click',()=>{state.pan=false;notice('Looking for the paper…');setTimeout(()=>findPaper(false),20);});
   $('referenceButton').addEventListener('click',()=>{state.mode='reference';state.corners=[];state.measurements=[];state.areas=[];state.areaPoints=[];state.measureKind='length';state.start=null;state.calibration=null;state.pan=false;notice('Select the rectangle’s corners in order. The first edge is its width.');render();});
   $('measureButton').addEventListener('click',()=>{state.mode='measure';state.measureKind='length';state.areaPoints=[];state.start=null;state.pan=false;notice('');render();});
   $('areaButton').addEventListener('click',()=>{state.mode='measure';state.measureKind='area';state.areaPoints=[];state.start=null;state.pan=false;notice('Mark the outline in order. Select at least three corners, then finish.');render();});
@@ -170,8 +204,10 @@
     const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
     photo.src=canvas.toDataURL('image/jpeg',.94);await photo.decode();if(loadId!==state.loadId)return false;
     state.width=canvas.width;state.height=canvas.height;state.title=title;state.demo=isDemo;state.loaded=true;state.corners=[];state.calibration=null;state.measurements=[];state.areas=[];state.areaPoints=[];state.measureKind='length';state.start=null;state.mode='reference';state.zoom=1;state.pan=false;state.calibrationError='';$('zoom').value='1';viewport.scrollLeft=0;viewport.scrollTop=0;
-    photo.alt=isDemo?'Illustrated flat surface with a 29.7 by 21 centimeter reference rectangle and a flat panel':'Your selected photo with measurement overlays';
-    notice(isDemo?'':'Enter your reference rectangle’s actual width and height, then tap its four corners.');layout();render();return true;
+    photo.alt=isDemo?'Illustrated flat surface with a sheet of letter paper and a flat panel':'Your selected photo with measurement overlays';
+    notice(isDemo?'':'Looking for the paper…');layout();render();
+    if(!isDemo){if(isPaper())setTimeout(()=>findPaper(true),20);else notice('Enter your reference rectangle’s actual width and height, then tap its four corners.');}
+    return true;
   }
   async function loadFile(event){
     const file=event.target.files[0];if(!file)return;
@@ -190,8 +226,8 @@
     const text=(x,y,t,size=19,color='#456569')=>{const p=demoPoint(x,y);return`<text x="${p.x}" y="${p.y}" fill="${color}" font-family="system-ui,sans-serif" font-size="${size}">${t}</text>`;};
     let content=polygon([[0,0],[108,0],[108,72],[0,72]],'#d7e4df','#a4bdb5',2);
     for(let x=0;x<=108;x+=6)content+=line([x,0],[x,72]);for(let y=0;y<=72;y+=6)content+=line([0,y],[108,y]);
-    content+=polygon([[14,40],[43.7,40],[43.7,61],[14,61]],'#fffef8','#7a9994',2);
-    content+=text(19,49,'REFERENCE',14)+text(19,54,'29.7 × 21 cm',15);
+    content+=polygon([[14,40],[41.94,40],[41.94,61.59],[14,61.59]],'#fffef8','#7a9994',2);
+    content+=text(19,49,'LETTER PAPER',14)+text(19,54,'11 × 8.5 in',15);
     content+=polygon([[49,15],[81,15],[81,39],[49,39]],'#355e67','#244a54',3);
     content+=polygon([[51,17],[79,17],[79,37],[51,37]],'none','#77979b',1);
     content+=text(53,27,'FLAT PANEL',18,'#e1eeed');content+=text(49,52,'All shapes share this surface.',15);
@@ -199,8 +235,8 @@
   }
   async function loadDemo(){
     try{const loaded=await setPhoto('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(demoSvg()),'Practice image · illustration',true);if(!loaded)return;
-      $('preset').value='custom';$('refWidth').value=29.7;$('refHeight').value=21;$('refUnit').value='cm';$('outputUnit').value='cm';state.refUnit='cm';
-      state.corners=[[14,40],[43.7,40],[43.7,61],[14,61]].map(([x,y])=>demoPoint(x,y));recalibrate();state.measurements=[{a:demoPoint(49,15),b:demoPoint(81,15)}];state.mode='measure';notice('Example calibrated: the panel is 32 cm wide. Choose your own photo to make a real estimate.');render();
+      $('preset').value='letter';$('refWidth').value=8.5;$('refHeight').value=11;$('refUnit').value='in';$('outputUnit').value='in';state.refUnit='in';
+      state.corners=[[14,40],[41.94,40],[41.94,61.59],[14,61.59]].map(([x,y])=>demoPoint(x,y));recalibrate();state.measurements=[{a:demoPoint(49,15),b:demoPoint(81,15)}];state.mode='measure';notice('Example calibrated with a sheet of letter paper: the panel is about 12.6 in wide. Take a photo to measure your own.');render();
     }catch(error){notice('Could not load the example: '+error.message);}
   }
   $('demoButton').addEventListener('click',loadDemo);

@@ -21,6 +21,7 @@ targets:
           - Resources
           - Info.plist
           - PrivacyInfo.xcprivacy
+          - AppIcon-source.svg
       - path: PhotoMeasure/Resources/www
         type: folder
         buildPhase: resources
@@ -31,6 +32,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.generativegeniuses.photomeasure
         INFOPLIST_FILE: PhotoMeasure/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       # Shared Rust core: build with photo-measure/core/scripts/build_mobile.sh ios
       - framework: ../../../core/dist/PhotoMeasureCore.xcframework

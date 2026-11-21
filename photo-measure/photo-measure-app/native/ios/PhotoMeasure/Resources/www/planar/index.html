@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="../core/planar.js" defer></script>
   <script src="../core/measurement.js" defer></script>
+  <script src="../core/paper.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -18,7 +19,7 @@
   </header>
   <main>
     <section class="intro">
-      <div><p class="eyebrow">A ruler for your photos</p><h1>Put a size to what you see.</h1><p class="lead">Use a known rectangle to estimate lengths and gaps on the same flat surface.</p></div>
+      <div><p class="eyebrow">A ruler for your photos</p><h1>Put a size to what you see.</h1><p class="lead">Tape a sheet of letter paper flat next to what you want to measure, then take a photo. The app finds the paper and uses it as the scale.</p></div>
       <div class="photo-actions"><label class="button primary" for="cameraInput">Take a photo</label><label class="button secondary" for="fileInput">Choose a photo</label><button id="demoButton" class="text-button">Try the example</button></div>
       <input id="cameraInput" class="file-input" type="file" accept="image/*" capture="environment"><input id="fileInput" class="file-input" type="file" accept="image/*">
     </section>
@@ -36,17 +37,17 @@
       </section>
       <aside class="controls">
         <section class="panel reference-panel"><div class="panel-heading"><h2>Set the scale</h2><span id="calibrationBadge" class="badge">Reference ready</span></div>
-          <label for="preset">Reference rectangle</label><select id="preset"><option value="custom">Custom rectangle</option><option value="letter">US letter paper</option><option value="a4">A4 paper</option></select>
-          <div class="dimension-row"><label for="refWidth">Width<input id="refWidth" type="number" min="0.001" step="any" value="20" inputmode="decimal"></label><label for="refHeight">Height<input id="refHeight" type="number" min="0.001" step="any" value="15" inputmode="decimal"></label><label for="refUnit">Unit<select id="refUnit"><option value="mm">mm</option><option value="cm" selected>cm</option><option value="m">m</option><option value="in">in</option><option value="ft">ft</option></select></label></div>
-          <div class="reference-guide"><svg viewBox="0 0 120 76" role="img" aria-label="Select corners 1, 2, 3, and 4 around the rectangle, starting with the width edge from 1 to 2"><path d="M15 15h90v46H15z"/><text x="13" y="12">1</text><text x="102" y="12">2</text><text x="102" y="75">3</text><text x="13" y="75">4</text><text class="dimension-text" x="60" y="42">width</text></svg><p>Tap four corners in order around the rectangle. The edge from <strong>1 to 2 is the width</strong>.</p></div>
-          <button id="referenceButton" class="button secondary full-width">Mark reference corners</button><p class="help-text">Use the actual paper size. Keep the reference flat and close to the points you want to measure.</p>
+          <label for="preset">Reference rectangle</label><select id="preset"><option value="letter" selected>Letter paper (8.5 × 11 in)</option><option value="a4">A4 paper</option><option value="custom">Custom rectangle</option></select>
+          <div class="dimension-row"><label for="refWidth">Width<input id="refWidth" type="number" min="0.001" step="any" value="8.5" inputmode="decimal"></label><label for="refHeight">Height<input id="refHeight" type="number" min="0.001" step="any" value="11" inputmode="decimal"></label><label for="refUnit">Unit<select id="refUnit"><option value="in" selected>in</option><option value="ft">ft</option><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label></div>
+          <div class="reference-guide"><svg viewBox="0 0 120 76" role="img" aria-label="Select corners 1, 2, 3, and 4 around the rectangle, starting with the width edge from 1 to 2"><path d="M15 15h90v46H15z"/><text x="13" y="12">1</text><text x="102" y="12">2</text><text x="102" y="75">3</text><text x="13" y="75">4</text><text class="dimension-text" x="60" y="42">width</text></svg><p>The app looks for the paper when you load a photo. To place corners yourself, tap them in order around the rectangle. For paper, start anywhere: the app works out which edge is the short one. For a custom rectangle, the edge from <strong>1 to 2 is the width</strong>.</p></div>
+          <button id="findPaper" class="button primary full-width">Find the paper</button><button id="referenceButton" class="button secondary full-width">Tap corners myself</button><p id="paperStatus" class="help-text">Keep the paper flat, fully in view and close to what you measure. Lengths are measured on the paper's surface (the wall).</p>
         </section>
-        <section class="panel results-panel"><div class="panel-heading"><h2>Measurements</h2><label class="output-unit" for="outputUnit"><span class="sr-only">Display unit</span><select id="outputUnit"><option value="mm">mm</option><option value="cm" selected>cm</option><option value="m">m</option><option value="in">in</option><option value="ft">ft</option></select></label></div>
+        <section class="panel results-panel"><div class="panel-heading"><h2>Measurements</h2><label class="output-unit" for="outputUnit"><span class="sr-only">Display unit</span><select id="outputUnit"><option value="in" selected>in</option><option value="ft">ft</option><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label></div>
           <div id="measurements" aria-live="polite"></div><button id="measureButton" class="button primary full-width">Measure two points</button><button id="areaButton" class="button secondary full-width">Outline an area</button><button id="finishArea" class="button secondary full-width" hidden>Finish area</button><button id="exportButton" class="button secondary full-width export-button">Save annotated image</button><p class="help-text">Estimates only. Practical accuracy has not yet been validated on physical objects.</p>
         </section>
       </aside>
     </div>
-    <section class="bounds"><div><h2>Measure one surface at a time.</h2><p>The reference and both measurement points must lie on the same flat surface. A sheet on a table does not set the scale for the top of a tall box.</p></div><div><h3>What this version measures</h3><p>Widths, heights, diagonals, and gaps along that surface. It corrects perspective using the four reference corners.</p><h3>For distance from the phone</h3><p>That needs a calibrated camera or a live depth scan. This prototype does not infer camera distance from an ordinary photo.</p></div></section>
+    <section class="bounds"><div><h2>Measure one surface at a time.</h2><p>The reference and both measurement points must lie on the same flat surface. A sheet on a table does not set the scale for the top of a tall box.</p></div><div><h3>What this version measures</h3><p>Widths, heights, diagonals, and gaps along that surface. It corrects perspective using the four reference corners.</p><h3>For distance from the phone</h3><p>Use the Distance tab. It reads the camera's focal length from the photo and uses the phone's tilt and height sensors.</p></div></section>
     <footer>No account data, photo uploads, or AI model are used by the measurement app. Photos and measurements clear when you leave or reload.</footer>
   </main>
 </body>
