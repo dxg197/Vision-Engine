@@ -11,6 +11,9 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+
 use nalgebra::{Matrix3, Vector2, Vector3};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -159,8 +162,7 @@ fn dist2(a: &[f32], b: &[f32]) -> f32 {
 
 /// Best and second-best squared distances from each query row to `dst`.
 fn two_nearest(src: &Features, dst: &Features) -> Vec<(usize, f32, f32)> {
-    use rayon::prelude::*;
-    (0..src.keypoints.len()).into_par_iter().map(|i| {
+    range_iter!(0..src.keypoints.len()).map(|i| {
         let q = src.descriptor(i);
         let (mut best, mut second, mut best_j) = (f32::INFINITY, f32::INFINITY, usize::MAX);
         for j in 0..dst.keypoints.len() {

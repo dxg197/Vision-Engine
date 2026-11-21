@@ -3,6 +3,9 @@
 //! (BORDER_REFLECT_101), 2x bilinear upsampling, 2x nearest downsampling and
 //! Laplacian variance.
 
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+
 /// Row-major single-channel f32 image.
 #[derive(Clone, Debug)]
 pub struct Raster {
@@ -78,8 +81,7 @@ pub fn gaussian_blur(src: &Raster, sigma: f64) -> Raster {
     let (w, h) = (src.width, src.height);
     let mut tmp = Raster::new(w, h);
     // Horizontal pass, rows in parallel.
-    use rayon::prelude::*;
-    tmp.data.par_chunks_mut(w).enumerate().for_each(|(y, out)| {
+    rows_mut!(&mut tmp.data, w).enumerate().for_each(|(y, out)| {
         let row = src.row(y);
         for x in 0..w {
             let mut acc = 0.0f32;
@@ -99,7 +101,7 @@ pub fn gaussian_blur(src: &Raster, sigma: f64) -> Raster {
     });
     // Vertical pass, rows in parallel, accumulating whole rows for cache friendliness.
     let mut dst = Raster::new(w, h);
-    dst.data.par_chunks_mut(w).enumerate().for_each(|(y, out)| {
+    rows_mut!(&mut dst.data, w).enumerate().for_each(|(y, out)| {
         for (k, &kv) in kernel.iter().enumerate() {
             let sy = reflect101(y as isize + k as isize - half, h);
             let srow = &tmp.data[sy * w..(sy + 1) * w];
