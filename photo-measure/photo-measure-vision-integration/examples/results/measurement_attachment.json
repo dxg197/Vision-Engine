@@ -1,0 +1,93 @@
+{
+  "schema_version": "photo-measure-record-attachment/1",
+  "record": {
+    "schemaVersion": "1.0",
+    "id": "measure-d99e0dd62c9a0c262faa7a3b6da174b1",
+    "createdAt": "2026-11-21T05:00:07.776145+00:00",
+    "mode": "size",
+    "method": "vision-coplanar-silhouette",
+    "source": "vision",
+    "units": "m",
+    "values": {
+      "widthM": 0.08000000000000007,
+      "heightM": 0.06,
+      "areaM2": 0.004799999999999999
+    },
+    "assumptions": [
+      "Objects are separated and visible in the selected view.",
+      "Operator asserted comparable part family, scale, pose, and lighting.",
+      "Reference and measured silhouette lie on the same physical plane.",
+      "Reference and measured silhouette lie in one plane.",
+      "widthM is the longer oriented bounding-rectangle side; heightM is its shorter in-plane side.",
+      "areaM2 is the projected silhouette area, not box volume or an automatic rectangle area."
+    ],
+    "warnings": [
+      "Physical accuracy and detection thresholds have not been field validated.",
+      "A visual difference is a review candidate, not a defect decision.",
+      "Foreground baseline assumes separate objects on a plain, uniformly lit background.",
+      "Verify one mask per physical item; touching items and shadows can merge into a silhouette.",
+      "Metric values apply only to silhouettes on the asserted reference plane.",
+      "Reference calibration and segmentation accuracy have not been field validated.",
+      "Peer consistency does not establish that an item is good; a whole group can share the same defect.",
+      "Scores are unvalidated feature distances, not defect probabilities. Appearance requires consistent orientation, viewpoint and lighting.",
+      "This consumer record is an unvalidated estimate and requires human review.",
+      "Retain the source report/provenance attachment; no encoded working-raster file hash is claimed."
+    ],
+    "validationStatus": "synthetic",
+    "context": {},
+    "image": {
+      "width": 800,
+      "height": 480,
+      "orientationNormalized": true,
+      "referenceCorners": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 800.0,
+          "y": 0.0
+        },
+        {
+          "x": 800.0,
+          "y": 480.0
+        },
+        {
+          "x": 0.0,
+          "y": 480.0
+        }
+      ]
+    },
+    "calibration": {
+      "id": "planar-de8954e58724b57b2318e5d50e116c6d",
+      "kind": "planar-reference",
+      "verified": false,
+      "image": {
+        "width": 800,
+        "height": 480,
+        "orientationNormalized": true
+      }
+    },
+    "inputs": {
+      "referenceWidthM": 0.8,
+      "referenceHeightM": 0.48,
+      "imageWidth": 800,
+      "imageHeight": 480
+    }
+  },
+  "provenance": {
+    "analysis_id": "0bc1188f-c9b2-4de4-9b22-df83c1bf06d0",
+    "report_sha256": "6f08502c3e52c1c2c110c1b58a0658d46d2469a2a0218bf38746cb4166d2e5fb",
+    "instance_id": "item-006",
+    "frame_index": null,
+    "context": {},
+    "source_media_sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690",
+    "working_rgb_sha256": "d3fced4608fc6e1bbdc93a1a1376e6aa81161b98ce9534b094c9255e257e644c",
+    "evidence_role": "original-media-with-derived-working-raster",
+    "frame_timestamp_s": null,
+    "provisional_track_id": null,
+    "hash_meaning": "source-report-local-sorted-json-sha256-not-a-signature"
+  },
+  "review_required": true,
+  "inspection_disposition": null
+}

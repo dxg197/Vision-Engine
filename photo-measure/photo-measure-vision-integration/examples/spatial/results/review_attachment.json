@@ -1,0 +1,35 @@
+{
+  "schema_version": "diamond-spatial-review/1",
+  "attachment_role": "unsigned-derived-evidence",
+  "binding": {
+    "business_id": "synthetic-business",
+    "job_id": "synthetic-job",
+    "attempt_id": "synthetic-attempt"
+  },
+  "analysis_id": "50b9ceb5-fa48-4026-94c1-456776d7154c",
+  "evidence_sha256": "b3c4f4125dc78a105a050994a9c8ef693e6eaf832d615c6ee260b06cda80012c",
+  "report_sha256": "17fe1d0be00f47ea6fdf77f37c882f075582f1876929ef7910bb5666f782915a",
+  "model": {
+    "model_id": "diamond-calibrated-multiview",
+    "version": "0.2.0",
+    "sha256": "3b080c14e0bd48c7bdf0a18897505dd00ddd520977406b8d7f342e073e1a72e1",
+    "kind": "source-implementation",
+    "runtime": {
+      "python": "3.12.14",
+      "numpy": "2.3.5",
+      "scipy": "1.17.0",
+      "opencv": "4.13.0",
+      "pillow": "13.0.0"
+    }
+  },
+  "object_ids": [
+    "spatial-item-001",
+    "spatial-item-002",
+    "spatial-item-003"
+  ],
+  "suggested_action": "review",
+  "review_required": true,
+  "defect_decision": null,
+  "signed_station_result": null,
+  "note": "Preserve original capture bytes and the complete report. Host authorization and human disposition remain separate."
+}

@@ -1,0 +1,14 @@
+{
+  "name": "photo-measure",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Local smartphone measurement app and Diamond/Vision integration development package",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node scripts/test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "SEE LICENSE IN LICENSE-DRAFT.txt"
+}

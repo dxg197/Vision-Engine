@@ -1,0 +1,16 @@
+{
+  "operation": "planar-size",
+  "source": "synthetic",
+  "id": "fixture-planar-001",
+  "createdAt": "2026-11-21T00:00:00Z",
+  "context": {"businessId": "example-business", "workspaceId": "example-workspace", "inspectionId": "example-inspection"},
+  "image": {"width": 1200, "height": 900, "orientationNormalized": true},
+  "parameters": {
+    "referenceCorners": [{"x": 100, "y": 100}, {"x": 500, "y": 100}, {"x": 500, "y": 300}, {"x": 100, "y": 300}],
+    "referenceWidthM": 0.1,
+    "referenceHeightM": 0.05,
+    "a": {"x": 200, "y": 200},
+    "b": {"x": 400, "y": 200},
+    "samePlaneConfirmed": true
+  }
+}

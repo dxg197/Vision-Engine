@@ -1,0 +1,319 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:diamond:photo-measure-vision:1",
+  "title": "Unsigned Photo Measure Vision analysis report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kit_version",
+    "analysis_id",
+    "created_at",
+    "mode",
+    "media",
+    "model",
+    "review_required",
+    "validation_status",
+    "objects",
+    "summary",
+    "quality",
+    "warnings",
+    "assumptions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "photo-measure-vision/1"
+    },
+    "kit_version": {
+      "const": "0.1.0"
+    },
+    "analysis_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "mode": {
+      "enum": [
+        "measure",
+        "compare",
+        "inspect"
+      ]
+    },
+    "review_required": {
+      "const": true
+    },
+    "validation_status": {
+      "enum": [
+        "synthetic",
+        "unvalidated"
+      ]
+    },
+    "media": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "image",
+            "video",
+            "decoded-frames"
+          ]
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha"
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": [
+        "model_id",
+        "version",
+        "sha256"
+      ],
+      "properties": {
+        "model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha"
+        }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/observation"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "review_required"
+      ],
+      "properties": {
+        "review_required": {
+          "const": true
+        }
+      }
+    },
+    "quality": {
+      "$ref": "#/$defs/quality"
+    },
+    "warnings": {
+      "$ref": "#/$defs/strings"
+    },
+    "assumptions": {
+      "$ref": "#/$defs/strings"
+    },
+    "frames": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": [
+          "frame_index",
+          "timestamp_s",
+          "width",
+          "height",
+          "objects",
+          "orientation_normalized"
+        ],
+        "properties": {
+          "frame_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "timestamp_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 1600
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 8,
+            "maximum": 1600
+          },
+          "orientation_normalized": {
+            "const": true
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/observation"
+            }
+          }
+        }
+      }
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "track_id",
+          "observations",
+          "identity_status",
+          "independent_evidence_count"
+        ],
+        "properties": {
+          "track_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observations": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "identity_status": {
+            "const": "provisional"
+          },
+          "independent_evidence_count": {
+            "const": 1
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "quality": {
+      "type": "object",
+      "required": [
+        "usable"
+      ],
+      "properties": {
+        "usable": {
+          "type": "boolean"
+        },
+        "reasons": {
+          "$ref": "#/$defs/strings"
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "required": [
+        "instance_id",
+        "family",
+        "bbox_px",
+        "centroid_px",
+        "metrics",
+        "features",
+        "quality",
+        "source",
+        "assessment",
+        "feature_provenance"
+      ],
+      "properties": {
+        "instance_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "family": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bbox_px": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "centroid_px": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "metrics": {
+          "type": "object",
+          "required": [
+            "width_px",
+            "height_px",
+            "area_px2"
+          ],
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "features": {
+          "type": "object"
+        },
+        "feature_provenance": {
+          "type": "object",
+          "required": [
+            "model",
+            "detector_options"
+          ]
+        },
+        "quality": {
+          "$ref": "#/$defs/quality"
+        },
+        "source": {
+          "enum": [
+            "foreground-baseline",
+            "vision-mask"
+          ]
+        },
+        "assessment": {
+          "type": "object",
+          "required": [
+            "status",
+            "review_required"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "measured",
+                "pixel-measured",
+                "peer-consistent",
+                "different",
+                "ambiguous",
+                "unassessed",
+                "reference-consistent",
+                "suspected-difference",
+                "outside-spec-estimate"
+              ]
+            },
+            "review_required": {
+              "const": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "description": "Format validation is not evidence authenticity, model validation, physical calibration, or a signed Station result. Enforce semantic gates in the SDK and authorized host."
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:diamond:spatial-report:1",
+  "title": "Diamond public spatial scan report",
+  "type": "object",
+  "required": ["schema_version", "analysis_id", "status", "units", "pose_source", "scale_source", "frames", "points", "quality", "objects", "measurements", "evidence", "model", "review_required", "validation_status"],
+  "properties": {
+    "schema_version": {"const": "diamond-spatial/1"},
+    "analysis_id": {"type": "string", "minLength": 1},
+    "status": {"enum": ["reconstructed", "retake"]},
+    "units": {"const": "m"},
+    "pose_source": {"enum": ["reference", "native"]},
+    "scale_source": {"enum": ["verified_marker_dimension", "native_metric_pose"]},
+    "review_required": {"const": true},
+    "validation_status": {"enum": ["synthetic", "unvalidated"]},
+    "model": {"type": "object", "required": ["model_id", "version", "sha256", "runtime"], "properties": {"sha256": {"$ref": "#/$defs/hash"}}},
+    "frames": {"type": "array", "minItems": 2, "maxItems": 30, "items": {"$ref": "#/$defs/frame"}},
+    "points": {"type": "array", "maxItems": 6000, "items": {"$ref": "#/$defs/point"}},
+    "objects": {"type": "array", "items": {"type": "object", "required": ["object_id", "family", "views", "point_ids", "metrics", "ranges", "assessment"], "properties": {"metrics": {"type": "object", "required": ["observed_extent_m", "extent_semantics", "coverage"], "properties": {"extent_semantics": {"const": "observed_surface_extent"}, "coverage": {"const": "partial_unknown"}, "observed_extent_m": {"$ref": "#/$defs/vector3"}}}}}},
+    "measurements": {"type": "array", "items": {"type": "object", "required": ["name", "point_ids", "distance_m", "review_required", "uncertainty_m"], "properties": {"point_ids": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"type": "string"}}, "distance_m": {"type": "number", "minimum": 0}, "review_required": {"const": true}, "uncertainty_m": {"type": "null"}}}},
+    "quality": {"type": "object", "required": ["measurement_eligible", "complete_object_coverage", "accuracy_verified"], "properties": {"measurement_eligible": {"type": "boolean"}, "complete_object_coverage": {"const": false}, "accuracy_verified": {"const": false}}},
+    "evidence": {"type": "object", "required": ["sha256", "media", "frames", "model", "pose_source", "static_scene_asserted", "derived_evidence"], "properties": {"sha256": {"$ref": "#/$defs/hash"}, "static_scene_asserted": {"const": true}, "derived_evidence": {"const": true}}},
+    "dense": {"type": "object", "required": ["accepted", "reason", "points"], "properties": {"accepted": {"type": "boolean"}, "points": {"type": "array", "maxItems": 20000}}}
+  },
+  "allOf": [
+    {"if": {"properties": {"status": {"const": "retake"}}}, "then": {"properties": {"quality": {"properties": {"measurement_eligible": {"const": false}}}, "measurements": {"maxItems": 0}, "objects": {"maxItems": 0}, "dense": {"properties": {"accepted": {"const": false}}}}}},
+    {"if": {"properties": {"status": {"const": "reconstructed"}}}, "then": {"properties": {"quality": {"properties": {"measurement_eligible": {"const": true}}}}}}
+  ],
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "vector3": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+    "pixel": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+    "pose": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}}},
+    "frame": {"type": "object", "required": ["frame_id", "frame_index", "timestamp_s", "width", "height", "intrinsics", "world_from_camera", "working_raster_sha256"], "properties": {"frame_id": {"type": "integer", "minimum": 0}, "frame_index": {"type": "integer", "minimum": 0}, "timestamp_s": {"type": "number", "minimum": 0}, "width": {"type": "integer", "minimum": 32, "maximum": 1600}, "height": {"type": "integer", "minimum": 32, "maximum": 1600}, "world_from_camera": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/pose"}]}, "working_raster_sha256": {"$ref": "#/$defs/hash"}}},
+    "observation": {"type": "object", "required": ["frame_id", "pixel"], "properties": {"frame_id": {"type": "integer", "minimum": 0}, "pixel": {"$ref": "#/$defs/pixel"}}},
+    "point": {"type": "object", "required": ["point_id", "point_world_m", "observations", "reprojection_rmse_px", "max_parallax_deg"], "properties": {"point_id": {"type": "string", "minLength": 1}, "point_world_m": {"$ref": "#/$defs/vector3"}, "observations": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/observation"}}, "reprojection_rmse_px": {"type": "number", "minimum": 0}, "max_parallax_deg": {"type": "number", "minimum": 0, "maximum": 180}}}
+  }
+}

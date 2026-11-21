@@ -1,0 +1,8 @@
+{
+  "a": {"x": 400, "y": 480},
+  "b": {"x": 900, "y": 480},
+  "knownLengthM": 1,
+  "intrinsics": {"fx": 1000, "fy": 1000, "cx": 640, "cy": 480, "width": 1280, "height": 960},
+  "imageWidth": 1280,
+  "imageHeight": 960
+}

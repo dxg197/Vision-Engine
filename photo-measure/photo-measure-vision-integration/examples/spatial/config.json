@@ -1,0 +1,20 @@
+{
+  "intrinsics": {
+    "fx": 900.0,
+    "fy": 900.0,
+    "cx": 480.0,
+    "cy": 320.0,
+    "width": 960,
+    "height": 640,
+    "distortion": []
+  },
+  "reference": {
+    "dictionary": "DICT_4X4_50",
+    "marker_id": 0,
+    "side_length_m": 0.2,
+    "size_verified": true
+  },
+  "static_scene": true,
+  "synthetic": true,
+  "dense": false
+}

@@ -1,0 +1,432 @@
+{
+  "format": "photo-measure-source-manifest/1",
+  "appVersion": "0.2.0",
+  "scope": "Authored source and handoff; platform SDK dependencies are not bundled.",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 8365,
+      "sha256": "df808ac3720093dec965a18a97838d8c86cb5ee8526419a05a7b9646aee08478"
+    },
+    {
+      "path": "START_HERE.md",
+      "bytes": 3179,
+      "sha256": "dbbf90853010e772149c352ee74a769ae8eb4c9d0b8537aa07ce34760de0b891"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 3419,
+      "sha256": "820143a7bb28ea49003556374202087245f8d3a6afdba0e021b45d084f2b78ca"
+    },
+    {
+      "path": "docs/HANDOFF.md",
+      "bytes": 24719,
+      "sha256": "6e82029cbc93abaabc430a361a2148eaddf672ade347a621394301a8ab78854e"
+    },
+    {
+      "path": "docs/Photo_Measure_Developer_Handoff.docx",
+      "bytes": 49715,
+      "sha256": "0d18d5dbdb9add667ed5177d44ef973d5a1db0061c5696d02613f9fe1f03a7c8"
+    },
+    {
+      "path": "docs/VALIDATION.md",
+      "bytes": 6977,
+      "sha256": "65ee0a6939aaa3f676e7334aba83ac85ecee7a23d7bcb27f7f119110524f716d"
+    },
+    {
+      "path": "docs/integration.md",
+      "bytes": 21301,
+      "sha256": "efca16b09383004469192f48ca08a806d8071b25da275a6db2af830989fb6bad"
+    },
+    {
+      "path": "docs/qa/browser-example-export.json",
+      "bytes": 12844,
+      "sha256": "60289a9a2c34248f8a617b5995b6043808e8a4847673cc968c84a299badce86b"
+    },
+    {
+      "path": "examples/core-box-capture.json",
+      "bytes": 408,
+      "sha256": "6319b0a9698d17996fd2b7db82bd1ecb603b45237118d2ab797ddebbb328f648"
+    },
+    {
+      "path": "examples/core-known-target.json",
+      "bytes": 220,
+      "sha256": "172ef7ab793d86e18fbfb1d2e8f8c0aa963eddb47ffc3d13bd18fd7e679867d4"
+    },
+    {
+      "path": "examples/core-room-capture.json",
+      "bytes": 403,
+      "sha256": "1139d1563aa4395f0ef1ad56cf088800e9c0c8dd2d4824779205872f2db8e649"
+    },
+    {
+      "path": "examples/vision-measurement.json",
+      "bytes": 1703,
+      "sha256": "9e76645060e2b61029296ef3bd261f972ef378928ee01b67afe25bceede8768f"
+    },
+    {
+      "path": "examples/vision-planar-request.json",
+      "bytes": 612,
+      "sha256": "8227ea5c6d028e87bf0ce5bfa2cc8312d042927b87241679981342b9eaea0f2a"
+    },
+    {
+      "path": "integrations/diamond-adapter.cjs",
+      "bytes": 1564,
+      "sha256": "a2aecabd74e0469017cd9ac8b2aea4e143212f52e1fea5d32a8b1fad4d22ca92"
+    },
+    {
+      "path": "integrations/measurement-cli.cjs",
+      "bytes": 10207,
+      "sha256": "4fd364b49a982a3efc6a08fb66ad3c0264b86f4689495646f09c6b9a587be374"
+    },
+    {
+      "path": "integrations/measurement-record.cjs",
+      "bytes": 12454,
+      "sha256": "3492053d99c0e201c2c8eb5cfcda5e4914bab5f55f0166f5fa7fcb98c1d165b1"
+    },
+    {
+      "path": "integrations/measurement.schema.json",
+      "bytes": 9304,
+      "sha256": "fc02deb1a6aad02fe81189f4c967e77b11d4e720691ef0bcf08b6e6b3848aa5f"
+    },
+    {
+      "path": "integrations/vision-adapter.cjs",
+      "bytes": 3130,
+      "sha256": "3f533a35a69476653832a84004ce3901a87b4261df9968f96809184584fb6826"
+    },
+    {
+      "path": "integrations/vision_bridge.py",
+      "bytes": 2971,
+      "sha256": "67a35b0a86d6d7d0f27958d3553c5a688beb6b0d3196c6fd639f58769253f6a1"
+    },
+    {
+      "path": "native/.gitignore",
+      "bytes": 159,
+      "sha256": "0e28c817c117304e51602f6cbfceffbb6151f15949331f58683efd0e134d2d98"
+    },
+    {
+      "path": "native/README.md",
+      "bytes": 9001,
+      "sha256": "31787db34cf4fd43bcd93d5ea41e5464f07ec5260672a1b2652b22ca5b220771"
+    },
+    {
+      "path": "native/android/README.md",
+      "bytes": 3153,
+      "sha256": "98931e5f4dede49ce27cd4f046a29c48a7db8a0657d43410e99578c630000234"
+    },
+    {
+      "path": "native/android/app/build.gradle.kts",
+      "bytes": 701,
+      "sha256": "2b73c1df6b6f86a6b94a165b691cb942c9de702be0a3ccc0ace2d1f947951f15"
+    },
+    {
+      "path": "native/android/app/src/main/AndroidManifest.xml",
+      "bytes": 1428,
+      "sha256": "45384e6b8ece128f0d9ba4fc05ee60545d1b7682d3bacf683af2b82dca668b33"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/app.css",
+      "bytes": 9849,
+      "sha256": "6049fa98cfbead7a88ee04f5327a902c7a269545cda61e571eb791a9aaeac706"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/app.js",
+      "bytes": 26538,
+      "sha256": "38421e5f8fc4fa4be84cef2d7e800494deb9d76bad75662bc8a2eccc74118f4b"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/core/README.md",
+      "bytes": 8818,
+      "sha256": "70cafc13a3c4d9d968b08e3239129fbd6dad33c7a6e630e374a0608fb9375c80"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/core/measurement.js",
+      "bytes": 19891,
+      "sha256": "4eb517b778f58d31a66fc7ce016bd98e87cb7188efac8425ffcd52d9fc28da9e"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/core/planar.js",
+      "bytes": 8886,
+      "sha256": "1ed0ba575445458488e9bdce87b0690791bfc83e1cbe2948805e64a3a3a62ce4"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/icon.svg",
+      "bytes": 323,
+      "sha256": "4ebd25261cdf6755d86343733b5a28abc57e16658b1a860b5ecf394473279980"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/index.html",
+      "bytes": 11736,
+      "sha256": "ad184c5dfab9da5096964b269e7cbb47842dc7e5fbaa4e7f88d0006ec450cc17"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/manifest.webmanifest",
+      "bytes": 321,
+      "sha256": "e417e869247bb2c0440a9d1fceb62616b91c45a32b246ed30f6215f356b79698"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/planar/app.js",
+      "bytes": 24487,
+      "sha256": "6d724b2c29ba38a84d63d5c91771d37cf57c017e8b9cb6008323fdf528b62027"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/planar/index.html",
+      "bytes": 6882,
+      "sha256": "20d7f2fbd5bc8ecde8bb8485d6652e9a275c7866d04732898e264b3fd60e3b6d"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/planar/styles.css",
+      "bytes": 10435,
+      "sha256": "4f815dbcb688cc9163eee54f9db28c1a2a11630ef45bfea934e7877cf85353cb"
+    },
+    {
+      "path": "native/android/app/src/main/assets/www/service-worker.js",
+      "bytes": 955,
+      "sha256": "81decf9286a900660a4f1ecd68e344c828dac44f99d1fd662cd1d03282d287ee"
+    },
+    {
+      "path": "native/android/app/src/main/java/com/generativegeniuses/photomeasure/ARCaptureActivity.kt",
+      "bytes": 17327,
+      "sha256": "e9f902fbe9abfcdb7264c00c37713ac1c2f8bced0543f18f2e786560787ec63d"
+    },
+    {
+      "path": "native/android/app/src/main/java/com/generativegeniuses/photomeasure/CameraBackground.kt",
+      "bytes": 4076,
+      "sha256": "9496dca51318374009f84bde93601cf6e8b40f466afd31bcc9d243c19dc279d6"
+    },
+    {
+      "path": "native/android/app/src/main/java/com/generativegeniuses/photomeasure/MainActivity.kt",
+      "bytes": 9520,
+      "sha256": "b69758ee9b224178e3057e84bf29b9ff2f5acd81826673f689538131a2d659c2"
+    },
+    {
+      "path": "native/android/app/src/main/res/values/strings.xml",
+      "bytes": 70,
+      "sha256": "d16e1adf343ed93b25318272c443c289fa43f08e38f6ea9b87eb073d3df10522"
+    },
+    {
+      "path": "native/android/app/src/main/res/values/styles.xml",
+      "bytes": 357,
+      "sha256": "942057b5e87e7e023081e6e930ca85eb230de59e4771192f2cf89ed8b57d889f"
+    },
+    {
+      "path": "native/android/build.gradle.kts",
+      "bytes": 143,
+      "sha256": "a738d7f2cf62d94f50c6c36d57326253dddbedd4e473815627e3baa10aaa9220"
+    },
+    {
+      "path": "native/android/gradle.properties",
+      "bytes": 103,
+      "sha256": "fa078c27c9e4bde28a029d673875b028884505efa436b68cf60e1ac0be5b679b"
+    },
+    {
+      "path": "native/android/settings.gradle.kts",
+      "bytes": 281,
+      "sha256": "b78efe3ed4f0f4e6267bcd3f9d7b69c6cf767517f5da9e4dcf98872d585bc877"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/ARMeasureViewController.swift",
+      "bytes": 11621,
+      "sha256": "766b543a70c074fb72a622099fbf9afaaa59e7013b839fc852473f0d2cb43b7a"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/AppDelegate.swift",
+      "bytes": 468,
+      "sha256": "59cc5357d5cc90e45ecae57617d3fdc7d5a13537b50e518b675db6ef9babd82b"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Info.plist",
+      "bytes": 1511,
+      "sha256": "1ff6971a6832cb42f7750af67dc266b560dc33f822d9220093bde3ce2a5973e5"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/MeasureWebViewController.swift",
+      "bytes": 8328,
+      "sha256": "e9c5a7532e502f1114783ad08e9d6048cea9ada6f95d59c2fcd22f7a653db2cd"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/PrivacyInfo.xcprivacy",
+      "bytes": 367,
+      "sha256": "6ae61890ed9548b952eb7421258aa85bbc8746ac4fa0e20469e88f0e199b8574"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/app.css",
+      "bytes": 9849,
+      "sha256": "6049fa98cfbead7a88ee04f5327a902c7a269545cda61e571eb791a9aaeac706"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/app.js",
+      "bytes": 26538,
+      "sha256": "38421e5f8fc4fa4be84cef2d7e800494deb9d76bad75662bc8a2eccc74118f4b"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/core/README.md",
+      "bytes": 8818,
+      "sha256": "70cafc13a3c4d9d968b08e3239129fbd6dad33c7a6e630e374a0608fb9375c80"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/core/measurement.js",
+      "bytes": 19891,
+      "sha256": "4eb517b778f58d31a66fc7ce016bd98e87cb7188efac8425ffcd52d9fc28da9e"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/core/planar.js",
+      "bytes": 8886,
+      "sha256": "1ed0ba575445458488e9bdce87b0690791bfc83e1cbe2948805e64a3a3a62ce4"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/icon.svg",
+      "bytes": 323,
+      "sha256": "4ebd25261cdf6755d86343733b5a28abc57e16658b1a860b5ecf394473279980"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/index.html",
+      "bytes": 11736,
+      "sha256": "ad184c5dfab9da5096964b269e7cbb47842dc7e5fbaa4e7f88d0006ec450cc17"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/manifest.webmanifest",
+      "bytes": 321,
+      "sha256": "e417e869247bb2c0440a9d1fceb62616b91c45a32b246ed30f6215f356b79698"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/planar/app.js",
+      "bytes": 24487,
+      "sha256": "6d724b2c29ba38a84d63d5c91771d37cf57c017e8b9cb6008323fdf528b62027"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/planar/index.html",
+      "bytes": 6882,
+      "sha256": "20d7f2fbd5bc8ecde8bb8485d6652e9a275c7866d04732898e264b3fd60e3b6d"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/planar/styles.css",
+      "bytes": 10435,
+      "sha256": "4f815dbcb688cc9163eee54f9db28c1a2a11630ef45bfea934e7877cf85353cb"
+    },
+    {
+      "path": "native/ios/PhotoMeasure/Resources/www/service-worker.js",
+      "bytes": 955,
+      "sha256": "81decf9286a900660a4f1ecd68e344c828dac44f99d1fd662cd1d03282d287ee"
+    },
+    {
+      "path": "native/ios/README.md",
+      "bytes": 1943,
+      "sha256": "b0076dfd73b55819cb29770e1100ba02cd018cc1aaffe1522b7aa44f6aab69c7"
+    },
+    {
+      "path": "native/ios/project.yml",
+      "bytes": 1121,
+      "sha256": "6b05ef48dc47e3b6f313678d29023ffc8f1ebd619d232acfa12b10bfeacca45f"
+    },
+    {
+      "path": "package.json",
+      "bytes": 260,
+      "sha256": "1bd8748ac6d47f3e236e2cda67b89f7ac055d9156bdb0a9c1348340325129202"
+    },
+    {
+      "path": "scripts/package_release.py",
+      "bytes": 2556,
+      "sha256": "a622e0669944a89f50c30a37fd3b703d08b532b4e235a69e43b0ab54cf397013"
+    },
+    {
+      "path": "scripts/serve.mjs",
+      "bytes": 1866,
+      "sha256": "fc0bbb31ef6fc9975a445bd8461e072fd30e26a608e403fe12e810a9759baf72"
+    },
+    {
+      "path": "scripts/sync_native_assets.py",
+      "bytes": 705,
+      "sha256": "905fdc8af78881378cb173919a5e9a072e028c6ed89327d93c17454e333c05b7"
+    },
+    {
+      "path": "scripts/test.mjs",
+      "bytes": 724,
+      "sha256": "b9c11cfe8a68afe1c96af83b47ce0ff8e5028559d8eb54203040d476cb15a0c9"
+    },
+    {
+      "path": "start.bat",
+      "bytes": 369,
+      "sha256": "bc71b9c45a73a51daa125394cc71ec142daeb1a4415a65c85af2e2cf69b299df"
+    },
+    {
+      "path": "start.command",
+      "bytes": 540,
+      "sha256": "b60f6a4d85c62049edb4a744a09cdec21388f8dade3eaa70dc0fd6bf3af4078d"
+    },
+    {
+      "path": "tests/core.test.cjs",
+      "bytes": 11668,
+      "sha256": "e00b23dd594edca81c2891219236f94bde8078736358c43e577d805206f326a1"
+    },
+    {
+      "path": "tests/integration.test.cjs",
+      "bytes": 11390,
+      "sha256": "29de83cc25c4b839007d262dca9cb9f8ddf4a8721bab0cc62c928ab90933255b"
+    },
+    {
+      "path": "tests/package.test.cjs",
+      "bytes": 1620,
+      "sha256": "75647542b0036da3aff4496b4b9513bc2f08a4f4ef7b85dd0c9029458568bd38"
+    },
+    {
+      "path": "web/app.css",
+      "bytes": 9849,
+      "sha256": "6049fa98cfbead7a88ee04f5327a902c7a269545cda61e571eb791a9aaeac706"
+    },
+    {
+      "path": "web/app.js",
+      "bytes": 26538,
+      "sha256": "38421e5f8fc4fa4be84cef2d7e800494deb9d76bad75662bc8a2eccc74118f4b"
+    },
+    {
+      "path": "web/core/README.md",
+      "bytes": 8818,
+      "sha256": "70cafc13a3c4d9d968b08e3239129fbd6dad33c7a6e630e374a0608fb9375c80"
+    },
+    {
+      "path": "web/core/measurement.js",
+      "bytes": 19891,
+      "sha256": "4eb517b778f58d31a66fc7ce016bd98e87cb7188efac8425ffcd52d9fc28da9e"
+    },
+    {
+      "path": "web/core/planar.js",
+      "bytes": 8886,
+      "sha256": "1ed0ba575445458488e9bdce87b0690791bfc83e1cbe2948805e64a3a3a62ce4"
+    },
+    {
+      "path": "web/icon.svg",
+      "bytes": 323,
+      "sha256": "4ebd25261cdf6755d86343733b5a28abc57e16658b1a860b5ecf394473279980"
+    },
+    {
+      "path": "web/index.html",
+      "bytes": 11736,
+      "sha256": "ad184c5dfab9da5096964b269e7cbb47842dc7e5fbaa4e7f88d0006ec450cc17"
+    },
+    {
+      "path": "web/manifest.webmanifest",
+      "bytes": 321,
+      "sha256": "e417e869247bb2c0440a9d1fceb62616b91c45a32b246ed30f6215f356b79698"
+    },
+    {
+      "path": "web/planar/app.js",
+      "bytes": 24487,
+      "sha256": "6d724b2c29ba38a84d63d5c91771d37cf57c017e8b9cb6008323fdf528b62027"
+    },
+    {
+      "path": "web/planar/index.html",
+      "bytes": 6882,
+      "sha256": "20d7f2fbd5bc8ecde8bb8485d6652e9a275c7866d04732898e264b3fd60e3b6d"
+    },
+    {
+      "path": "web/planar/styles.css",
+      "bytes": 10435,
+      "sha256": "4f815dbcb688cc9163eee54f9db28c1a2a11630ef45bfea934e7877cf85353cb"
+    },
+    {
+      "path": "web/service-worker.js",
+      "bytes": 955,
+      "sha256": "81decf9286a900660a4f1ecd68e344c828dac44f99d1fd662cd1d03282d287ee"
+    }
+  ]
+}

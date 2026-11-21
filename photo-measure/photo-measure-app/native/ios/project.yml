@@ -1,0 +1,45 @@
+name: PhotoMeasure
+options:
+  bundleIdPrefix: com.generativegeniuses
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  PhotoMeasure:
+    type: application
+    platform: iOS
+    sources:
+      - path: PhotoMeasure
+        excludes:
+          - Resources
+          - Info.plist
+          - PrivacyInfo.xcprivacy
+      - path: PhotoMeasure/Resources/www
+        type: folder
+        buildPhase: resources
+      - path: PhotoMeasure/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.generativegeniuses.photomeasure
+        INFOPLIST_FILE: PhotoMeasure/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - sdk: ARKit.framework
+      - sdk: SceneKit.framework
+      - sdk: WebKit.framework
+      - sdk: AVFoundation.framework
+schemes:
+  PhotoMeasure:
+    build:
+      targets:
+        PhotoMeasure: all
+    run:
+      config: Debug

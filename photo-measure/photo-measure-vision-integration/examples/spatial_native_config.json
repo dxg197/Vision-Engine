@@ -1,0 +1,7 @@
+{
+  "static_scene": true,
+  "dense": true,
+  "foreground_baseline": false,
+  "comparable_coverage": false,
+  "synthetic": false
+}

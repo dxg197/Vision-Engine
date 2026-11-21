@@ -1,0 +1,165 @@
+DIAMOND PHOTO MEASURE
+FREE PERSONAL AND INTERNAL BUSINESS USE LICENSE
+Proposed version 1.0 - DRAFT FOR LEGAL REVIEW
+
+Publication fields to complete before offering this license to the public:
+Licensor legal name: [CONFIRM RIGHTS HOLDER]
+Copyright notice: [CONFIRM OWNER AND YEAR]
+Commercial licensing contact: [CONFIRM CONTACT]
+
+This file records the requested distribution policy and proposed operative
+terms. It is supplied for owner and legal review in a development handoff. It
+does not assert who owns the software, change third-party licenses, or by itself
+publish an offer from an unidentified rights holder. Once the actual Licensor
+adopts these terms and completes the fields above, the following terms apply to
+the Software identified in that release.
+
+1. Definitions and acceptance
+
+The Licensor is the rights holder identified above, acting only with respect to
+rights the Licensor owns or is authorized to license. Software means the Photo
+Measure application source, executables, authored assets, examples, and
+documentation that the Licensor expressly supplies under these terms, including
+your modifications to those materials. Separately licensed third-party
+components are excluded from this definition.
+
+You means the individual or legal entity accepting these terms. Your Personnel
+means your employees and contractors acting on your behalf for permitted uses.
+An Output is a measurement, report, image, point cloud, inspection record, or
+other result produced by running the Software that does not contain a
+substantial portion of its source code or executable implementation.
+
+By exercising a permission granted by this license, you accept its conditions.
+If you act for an organization, you must have authority to accept for it. Rights
+that applicable law gives you independently of this license remain unaffected.
+
+2. Free permitted uses
+
+Subject to these terms, the Licensor grants you a worldwide, nonexclusive,
+royalty-free copyright license to install, run, reproduce, study, and modify the
+Software for personal use, education, research, and your organization's
+internal operations. For-profit companies may use it for their own operations
+without paying a license fee.
+
+You may deploy copies to Your Personnel, make backups, and connect the Software
+to private internal systems used by Your Personnel. This includes using it for
+inventory, quality checks, measurement, and inspection in an ordinary business.
+Your Personnel must follow these terms, and you are responsible for use you
+authorize on your behalf. Contractors receive no independent right to resell
+the Software or offer its functionality to others.
+
+You may use the Software as an internal tool while performing paid professional
+work and may deliver Outputs to a customer. For example, charging for a
+technician's inspection report is permitted when the customer receives the
+report rather than access to the Software or an automated measurement service.
+
+3. Free sharing and modifications
+
+You may share unmodified or modified copies without payment or other
+consideration for the Software, access to it, or a bundle containing it, provided
+you include these terms and required notices, identify your modifications, and
+do not claim that the Licensor endorses your version. You may license original
+contributions you own separately, but you may not use that separate license to
+remove the restrictions on the Licensor's Software or authorize a prohibited
+combined offering. Recipients obtain their permissions for the Licensor's
+Software directly under these terms.
+
+Sharing a download link to an authorized free release is permitted. Ordinary
+internet or device charges paid to unrelated providers do not turn a free copy
+into a sale of the Software. Selling installation media or a product bundle
+containing the Software requires separate permission.
+
+4. Commercialization requiring a separate written license
+
+Except as expressly permitted in section 2, you may not do any of the following
+without a separate written license from the Licensor:
+
+(a) sell, resell, rent, lease, sublicense for payment, or otherwise charge for
+    the Software, a modified version, or access to its functionality;
+(b) incorporate, embed, link, bundle, or white-label the Software or a
+    substantial portion of its implementation in a product, application, SDK,
+    device, appliance, or service that is sold, licensed for a fee, or otherwise
+    supplied to third parties for commercial consideration;
+(c) operate the Software for third parties as a paid, subscription-supported,
+    advertising-supported, or other commercially monetized hosted service,
+    API, processing endpoint, or self-service measurement or inspection tool;
+(d) avoid these restrictions by listing the Software as free while charging
+    for a required companion product, access plan, credits, or bundle through
+    which the Software is supplied; or
+(e) remove notices or misrepresent ownership to facilitate any prohibited use.
+
+Use of Outputs in an ordinary paid business service under section 2 remains
+permitted. Merely relaying customer uploads through the Software and returning
+automatically generated results as a commercial processing service is an offer
+of its functionality and requires a separate license, even if customers never
+receive a copy of the program.
+
+5. Outputs and user data
+
+The Licensor claims no ownership of your input data or Outputs merely because
+you use the Software. You may keep, share, publish, sell, or use Outputs in your
+work, subject to rights in the underlying material and applicable law. These
+permissions do not authorize distributing the Software itself as an Output or
+operating a prohibited hosted service.
+
+6. Licensor rights and Diamond integration
+
+The Licensor retains rights not expressly granted and may use, integrate,
+distribute, or license the Software under other terms, including as part of
+Diamond or through an authorized commercial partner. The restrictions on
+recipients do not restrict the Licensor's exercise of its own rights. Mention
+of Diamond does not identify the Licensor or grant an unrelated party authority
+to commercialize the Software.
+
+7. Third-party materials, patents, and branding
+
+Third-party code, libraries, platform SDKs, models, and other materials remain
+governed by their own licenses. These terms do not replace, restrict, or expand
+permissions granted directly by those licenses. Preserve required third-party
+notices. No rights are granted in third-party patents or trademarks.
+
+To the extent necessary to exercise the permitted uses of the unmodified
+Software, the Licensor grants a royalty-free license under patent claims it
+controls that would necessarily be infringed by those uses. This narrow grant
+does not extend to prohibited commercialization, unrelated combinations, or
+new claims infringed only by your modifications. It does not represent that
+the Software is free of third-party patent claims.
+
+You may describe the Software accurately and retain its required notices. No
+right is granted to use the Licensor's branding to imply endorsement of a
+modified version, your business, or an unauthorized product.
+
+8. Duration, breach, and prior grants
+
+These permissions continue for the applicable copyright term while you comply
+with the license. On written notice of a breach, you must stop the violating
+activity and correct it within 30 days. If you do not, these permissions end.
+Termination does not authorize continued prohibited distribution or resolve
+liability for an earlier breach. A separate written agreement may specify
+different remedies, subject to applicable law.
+
+Changing the terms for a later release does not rewrite an existing permission
+for an earlier copy. This license does not revoke any valid rights already
+granted to you under a different license. It also does not restrict independent
+implementation of unprotected ideas, methods, or facts.
+
+9. Warranty and liability
+
+To the extent permitted by applicable law, the Software is provided without
+promises about accuracy, fitness for a purpose, availability, or freedom from
+defects. Measurement and inspection outputs require validation for their
+intended use. The Licensor is not responsible for losses arising from use of
+the Software to the extent applicable law permits that exclusion. Nothing in
+these terms excludes a right or liability that cannot lawfully be excluded.
+
+10. Interpretation and separate agreements
+
+An unenforceable provision is limited to the extent necessary while the
+remaining provisions continue to apply. A separately signed license may grant
+additional rights to its named parties. No such additional permission arises
+merely because the Software or source is available at no charge.
+
+This is an original proposed software license. It is not an OSI-approved open
+source license and is not a Creative Commons or PolyForm license. The release
+owner should obtain legal review of ownership, acceptance, patent scope,
+distribution channels, and jurisdiction-specific requirements before adoption.

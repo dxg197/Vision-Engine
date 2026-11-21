@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "1.0",
+  "id": "fixture-planar-001",
+  "createdAt": "2026-11-21T00:00:00Z",
+  "mode": "size",
+  "method": "planar-reference",
+  "source": "synthetic",
+  "units": "m",
+  "values": {
+    "lengthM": 0.05
+  },
+  "assumptions": [
+    "The reference is a rectangle with the supplied physical width and height.",
+    "Both selected endpoints lie in the same physical plane as the reference.",
+    "The four corners are ordered around the reference, with the first edge corresponding to its width.",
+    "Residual lens distortion and point-selection error are not quantified."
+  ],
+  "warnings": [
+    "Consumer estimate. Physical accuracy has not been established for this record.",
+    "Synthetic fixture: these values are not measurements of a real object."
+  ],
+  "validationStatus": "synthetic",
+  "context": {
+    "businessId": "example-business",
+    "workspaceId": "example-workspace",
+    "inspectionId": "example-inspection"
+  },
+  "image": {
+    "width": 1200,
+    "height": 900,
+    "orientationNormalized": true,
+    "referenceCorners": [
+      {
+        "x": 100,
+        "y": 100
+      },
+      {
+        "x": 500,
+        "y": 100
+      },
+      {
+        "x": 500,
+        "y": 300
+      },
+      {
+        "x": 100,
+        "y": 300
+      }
+    ],
+    "endpoints": [
+      {
+        "x": 200,
+        "y": 200
+      },
+      {
+        "x": 400,
+        "y": 200
+      }
+    ]
+  },
+  "inputs": {
+    "referenceWidthM": 0.1,
+    "referenceHeightM": 0.05
+  },
+  "calibration": {
+    "id": "cal-fixture-planar-001",
+    "kind": "planar-reference",
+    "verified": false,
+    "image": {
+      "width": 1200,
+      "height": 900,
+      "orientationNormalized": true
+    }
+  }
+}

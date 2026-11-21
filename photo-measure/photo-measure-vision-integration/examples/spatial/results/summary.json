@@ -1,0 +1,13 @@
+{
+  "validation": "synthetic_functional_only",
+  "status": "reconstructed",
+  "registered_views": 8,
+  "sparse_points": 1500,
+  "dense_points": 10000,
+  "objects": 3,
+  "processing_seconds": 33.944,
+  "recovered_baseline_m": 0.33840028355370694,
+  "true_baseline_m": 0.36,
+  "median_reprojection_px": 0.5175644511979167,
+  "evidence_sha256": "b3c4f4125dc78a105a050994a9c8ef693e6eaf832d615c6ee260b06cda80012c"
+}

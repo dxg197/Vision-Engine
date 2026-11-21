@@ -1,0 +1,30 @@
+[package]
+name = "photo-measure-core"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Diamond-Photo-Measure"
+publish = false
+description = "On-device measurement and 3D reconstruction core shared by the free Photo Measure app and Diamond Mobile"
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+nalgebra = { version = "0.33", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+rayon = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
+
+[features]
+default = []
+cli = ["dep:image"]
+
+[[bin]]
+name = "pm-reconstruct"
+required-features = ["cli"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

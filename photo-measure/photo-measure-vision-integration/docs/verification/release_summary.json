@@ -1,0 +1,28 @@
+{
+  "version": "0.2.0",
+  "python_tests_discovered": 167,
+  "python_tests_passed_initial_run": 162,
+  "supplemental_host_tests_passed": 5,
+  "python_tests_total_passed": 167,
+  "javascript_core_checks": 19,
+  "javascript_integration_checks": 15,
+  "asset_parity": "passed",
+  "native_compilation": "not_performed",
+  "physical_accuracy": "not_validated",
+  "browser_ui": "launch_blocked",
+  "wheel": "built_and_contents_verified",
+  "public_report_schema": "passed",
+  "demo": {
+    "validation": "synthetic_functional_only",
+    "status": "reconstructed",
+    "registered_views": 8,
+    "sparse_points": 1500,
+    "dense_points": 10000,
+    "objects": 3,
+    "processing_seconds": 33.944,
+    "recovered_baseline_m": 0.33840028355370694,
+    "true_baseline_m": 0.36,
+    "median_reprojection_px": 0.5175644511979167,
+    "evidence_sha256": "b3c4f4125dc78a105a050994a9c8ef693e6eaf832d615c6ee260b06cda80012c"
+  }
+}

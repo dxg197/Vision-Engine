@@ -1,0 +1,481 @@
+{
+  "schemaVersion": "1.0",
+  "records": [
+    {
+      "schemaVersion": "1.0",
+      "id": "a7e5db04-5b3c-4484-b9bb-7f2a2c2a3558",
+      "createdAt": "2026-11-21T02:47:20.074Z",
+      "mode": "size",
+      "method": "planar-polygon",
+      "source": "synthetic",
+      "units": "m",
+      "values": {
+        "areaM2": 0.045982978730476486
+      },
+      "assumptions": [
+        "Reference and measurement lie on the same flat plane.",
+        "Reference dimensions are correct; residual lens distortion is not corrected."
+      ],
+      "warnings": [
+        "Synthetic example; not a real measurement.",
+        "Measurement extends beyond the reference rectangle."
+      ],
+      "validationStatus": "synthetic",
+      "context": {},
+      "image": {
+        "width": 1000,
+        "height": 680,
+        "orientationNormalized": true,
+        "referenceCorners": [
+          {
+            "x": 171.7967072297781,
+            "y": 374.1947029348604
+          },
+          {
+            "x": 326.4664804469274,
+            "y": 353.70111731843576
+          },
+          {
+            "x": 331.34051869316266,
+            "y": 448.55170090939714
+          },
+          {
+            "x": 182.39047947568127,
+            "y": 470.5933080372543
+          }
+        ],
+        "outline": [
+          {
+            "x": 200,
+            "y": 272
+          },
+          {
+            "x": 200,
+            "y": 136
+          },
+          {
+            "x": 400,
+            "y": 136
+          },
+          {
+            "x": 400,
+            "y": 272
+          }
+        ]
+      },
+      "inputs": {
+        "referenceWidthM": 0.2,
+        "referenceHeightM": 0.15
+      },
+      "calibration": {
+        "id": "manual-planar-reference",
+        "kind": "planar-reference",
+        "verified": false,
+        "image": {
+          "width": 1000,
+          "height": 680,
+          "orientationNormalized": true
+        }
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "388f8e67-61c0-46a8-b3a1-750d9090aceb",
+      "createdAt": "2026-11-21T02:47:20.072Z",
+      "mode": "size",
+      "method": "planar-reference",
+      "source": "synthetic",
+      "units": "m",
+      "values": {
+        "lengthM": 0.32000000000000145
+      },
+      "assumptions": [
+        "Reference and measurement lie on the same flat plane.",
+        "Reference dimensions are correct; residual lens distortion is not corrected."
+      ],
+      "warnings": [
+        "Synthetic example; not a real measurement.",
+        "Measurement extends beyond the reference rectangle."
+      ],
+      "validationStatus": "synthetic",
+      "context": {},
+      "image": {
+        "width": 1000,
+        "height": 680,
+        "orientationNormalized": true,
+        "referenceCorners": [
+          {
+            "x": 171.7967072297781,
+            "y": 374.1947029348604
+          },
+          {
+            "x": 326.4664804469274,
+            "y": 353.70111731843576
+          },
+          {
+            "x": 331.34051869316266,
+            "y": 448.55170090939714
+          },
+          {
+            "x": 182.39047947568127,
+            "y": 470.5933080372543
+          }
+        ],
+        "endpoints": [
+          {
+            "x": 451.46767513056,
+            "y": 194.17432018728616
+          },
+          {
+            "x": 685.9961917950494,
+            "y": 168.6428942357625
+          }
+        ]
+      },
+      "inputs": {
+        "referenceWidthM": 0.2,
+        "referenceHeightM": 0.15
+      },
+      "calibration": {
+        "id": "manual-planar-reference",
+        "kind": "planar-reference",
+        "verified": false,
+        "image": {
+          "width": 1000,
+          "height": 680,
+          "orientationNormalized": true
+        }
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "30a54c1e-4d89-4cc4-b13c-e6b4acfeda1f",
+      "createdAt": "2026-11-21T02:46:30.101Z",
+      "mode": "room",
+      "method": "tracked-points",
+      "source": "synthetic",
+      "units": "m",
+      "values": {
+        "floorAreaM2": 18,
+        "perimeterM": 18,
+        "wallLengthsM": [
+          5,
+          3,
+          2,
+          1,
+          3,
+          4
+        ],
+        "heightM": 2.5,
+        "volumeM3": 45
+      },
+      "assumptions": [
+        "The selected corners form one simple horizontal floor boundary in a shared metric coordinate frame.",
+        "Lengths and area use the horizontal X/Z projection; small accepted Y variation is ignored.",
+        "Volume assumes the supplied room height is constant over the entire floor area."
+      ],
+      "warnings": [
+        "Synthetic example; not a real measurement."
+      ],
+      "validationStatus": "synthetic",
+      "context": {
+        "sessionId": "synthetic-46af4c18-a194-4e8f-8c0e-4bbef5b9767e"
+      },
+      "capture": {
+        "schemaVersion": "1.0",
+        "sessionId": "synthetic-46af4c18-a194-4e8f-8c0e-4bbef5b9767e",
+        "coordinateSystem": "right-handed-y-up",
+        "units": "m",
+        "tracking": "normal",
+        "timestamp": "2026-11-21T02:46:30.067Z",
+        "points": [
+          {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "z": 3
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "z": 3
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "z": 4
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "z": 4
+          }
+        ],
+        "cameraPosition": {
+          "x": 1,
+          "y": 1.5,
+          "z": 2
+        },
+        "source": "synthetic"
+      },
+      "calibration": {
+        "id": "synthetic-46af4c18-a194-4e8f-8c0e-4bbef5b9767e",
+        "kind": "tracked-ar",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "fe410396-5849-42e8-ba8b-192b3b4a08c4",
+      "createdAt": "2026-11-21T02:46:23.337Z",
+      "mode": "box",
+      "method": "tracked-points",
+      "source": "synthetic",
+      "units": "m",
+      "values": {
+        "widthM": 0.6,
+        "depthM": 0.4,
+        "heightM": 0.3,
+        "volumeM3": 0.072
+      },
+      "assumptions": [
+        "The selected edges define a rectangular box. Volume is the product of its three edge lengths.",
+        "All points share one metric coordinate frame and one capture session."
+      ],
+      "warnings": [
+        "Synthetic example; not a real measurement."
+      ],
+      "validationStatus": "synthetic",
+      "context": {
+        "sessionId": "synthetic-ee057249-319b-407f-bdd1-84e6723e001d"
+      },
+      "capture": {
+        "schemaVersion": "1.0",
+        "sessionId": "synthetic-ee057249-319b-407f-bdd1-84e6723e001d",
+        "coordinateSystem": "right-handed-y-up",
+        "units": "m",
+        "tracking": "normal",
+        "timestamp": "2026-11-21T02:46:23.335Z",
+        "points": [
+          {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "x": 0.6,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "z": 0.4
+          },
+          {
+            "x": 0,
+            "y": 0.3,
+            "z": 0
+          }
+        ],
+        "cameraPosition": {
+          "x": 1,
+          "y": 1.5,
+          "z": 2
+        },
+        "source": "synthetic"
+      },
+      "calibration": {
+        "id": "synthetic-ee057249-319b-407f-bdd1-84e6723e001d",
+        "kind": "tracked-ar",
+        "verified": false
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "268ae8b2-80b4-47a2-9223-fa87bc864f36",
+      "createdAt": "2026-11-21T02:46:17.905Z",
+      "mode": "distance",
+      "method": "level-ground-height-angle",
+      "source": "manual",
+      "units": "m",
+      "values": {
+        "horizontalM": 5.598076211353316,
+        "slantRangeM": 5.79555495773441
+      },
+      "assumptions": [
+        "The target lies on the same horizontal ground plane from which camera height is measured.",
+        "Height is measured to the camera optical center, not the top of the phone.",
+        "Depression is the viewing ray angle downward from horizontal, not an uncorrected device tilt.",
+        "The interval propagates the supplied height and angle bounds; it is not a statistical confidence interval.",
+        "Ground slope, lens alignment error, and incorrect target placement are not automatically included."
+      ],
+      "warnings": [
+        "Physical accuracy has not been validated for this measurement."
+      ],
+      "validationStatus": "unvalidated",
+      "context": {},
+      "inputs": {
+        "cameraHeightM": 1.5,
+        "depressionDeg": 15,
+        "heightUncertaintyM": 0.03,
+        "angleUncertaintyDeg": 1
+      },
+      "calibration": {
+        "id": "user-height-and-ray-angle",
+        "kind": "ground-model",
+        "verified": false
+      },
+      "uncertainty": {
+        "kind": "bounded-input",
+        "intervals": {
+          "horizontalM": [
+            5.126499232446136,
+            6.136494828309843
+          ],
+          "slantRangeM": [
+            5.333094259458652,
+            6.324355206491286
+          ]
+        }
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "1dfe0016-81e6-426a-a40e-79fc41d0f01a",
+      "createdAt": "2026-11-21T02:46:06.513Z",
+      "mode": "distance",
+      "method": "known-frontoparallel-target",
+      "source": "synthetic",
+      "units": "m",
+      "values": {
+        "slantRangeM": 2.5,
+        "depthM": 2.5
+      },
+      "assumptions": [
+        "The known segment is parallel to the camera image plane; both endpoints have the same optical-axis depth.",
+        "The entered physical length is the true length of that segment.",
+        "Intrinsics correspond to the same lens, focal setting, orientation, crop, and pixel dimensions as the photo.",
+        "Image points are undistorted, or residual lens distortion is negligible.",
+        "Depth is measured along the optical axis; slant range is the straight-line distance to the segment midpoint."
+      ],
+      "warnings": [
+        "Synthetic example; not a real measurement."
+      ],
+      "validationStatus": "synthetic",
+      "context": {},
+      "image": {
+        "width": 1000,
+        "height": 680,
+        "orientationNormalized": true,
+        "endpoints": [
+          {
+            "x": 410,
+            "y": 340
+          },
+          {
+            "x": 590,
+            "y": 340
+          }
+        ]
+      },
+      "inputs": {
+        "knownLengthM": 0.5,
+        "fx": 900,
+        "fy": 900,
+        "cx": 500,
+        "cy": 340,
+        "imageWidth": 1000,
+        "imageHeight": 680
+      },
+      "calibration": {
+        "id": "synthetic-range-camera",
+        "kind": "camera-intrinsics",
+        "verified": false,
+        "image": {
+          "width": 1000,
+          "height": 680,
+          "orientationNormalized": true
+        }
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "id": "3cfba38f-6eb3-482c-92a1-81896121078d",
+      "createdAt": "2026-11-21T02:46:10.657Z",
+      "mode": "size",
+      "method": "planar-reference",
+      "source": "synthetic",
+      "units": "m",
+      "values": {
+        "lengthM": 0.32000000000000145
+      },
+      "assumptions": [
+        "Reference and measurement lie on the same flat plane.",
+        "Reference dimensions are correct; residual lens distortion is not corrected."
+      ],
+      "warnings": [
+        "Synthetic example; not a real measurement.",
+        "Measurement extends beyond the reference rectangle."
+      ],
+      "validationStatus": "synthetic",
+      "context": {},
+      "image": {
+        "width": 1000,
+        "height": 680,
+        "orientationNormalized": true,
+        "referenceCorners": [
+          {
+            "x": 171.7967072297781,
+            "y": 374.1947029348604
+          },
+          {
+            "x": 326.4664804469274,
+            "y": 353.70111731843576
+          },
+          {
+            "x": 331.34051869316266,
+            "y": 448.55170090939714
+          },
+          {
+            "x": 182.39047947568127,
+            "y": 470.5933080372543
+          }
+        ],
+        "endpoints": [
+          {
+            "x": 451.46767513056,
+            "y": 194.17432018728616
+          },
+          {
+            "x": 685.9961917950494,
+            "y": 168.6428942357625
+          }
+        ]
+      },
+      "inputs": {
+        "referenceWidthM": 0.2,
+        "referenceHeightM": 0.15
+      },
+      "calibration": {
+        "id": "manual-planar-reference",
+        "kind": "planar-reference",
+        "verified": false,
+        "image": {
+          "width": 1000,
+          "height": 680,
+          "orientationNormalized": true
+        }
+      }
+    }
+  ]
+}

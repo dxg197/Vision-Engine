@@ -1,0 +1,1344 @@
+{
+  "schema_version": "photo-measure-vision/1",
+  "kit_version": "0.1.0",
+  "analysis_id": "4fef5599-a49d-4e3b-9f30-b030d5194667",
+  "created_at": "2026-11-21T05:00:07.982194Z",
+  "mode": "inspect",
+  "media": {
+    "kind": "image",
+    "sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690",
+    "byte_length": 2321,
+    "mime_type": "image/png",
+    "original_width": 800,
+    "original_height": 480,
+    "oriented_original_width": 800,
+    "oriented_original_height": 480,
+    "width": 800,
+    "height": 480,
+    "orientation_normalized": true,
+    "working_raster_sha256": "d3fced4608fc6e1bbdc93a1a1376e6aa81161b98ce9534b094c9255e257e644c",
+    "resized": false,
+    "evidence_role": "original-bytes-retained-by-caller"
+  },
+  "model": {
+    "model_id": "photo-measure-controlled-scene-baseline",
+    "version": "0.1.0",
+    "sha256": "9a2391713913220518aa36ddd1f84f84f3817f5e965e077981563bddda7c9fba",
+    "kind": "source-implementation"
+  },
+  "review_required": true,
+  "validation_status": "synthetic",
+  "warnings": [
+    "Physical accuracy and detection thresholds have not been field validated.",
+    "A visual difference is a review candidate, not a defect decision.",
+    "Foreground baseline assumes separate objects on a plain, uniformly lit background.",
+    "Verify one mask per physical item; touching items and shadows can merge into a silhouette.",
+    "Metric values apply only to silhouettes on the asserted reference plane.",
+    "Reference calibration and segmentation accuracy have not been field validated.",
+    "Inspection findings require operator review and do not authorize automatic pass, reject or disposition.",
+    "Dimension comparisons are estimates without empirical measurement uncertainty or a production guard-band rule.",
+    "Reference scores are unvalidated feature distances, not defect probabilities."
+  ],
+  "assumptions": [
+    "Objects are separated and visible in the selected view.",
+    "Operator asserted comparable part family, scale, pose, and lighting.",
+    "Reference and measured silhouette lie on the same physical plane."
+  ],
+  "objects": [
+    {
+      "instance_id": "item-001",
+      "family": "default",
+      "bbox_px": [
+        90,
+        100,
+        100,
+        60
+      ],
+      "centroid_px": [
+        140.0,
+        130.0
+      ],
+      "touches_border": false,
+      "metrics": {
+        "width_px": 100.0,
+        "height_px": 60.0,
+        "area_px2": 6000,
+        "width_m": 0.1,
+        "height_m": 0.06,
+        "area_m2": 0.005999999999999997
+      },
+      "features": {
+        "aspect_ratio": 1.6666666666666667,
+        "fill_ratio": 1.0,
+        "mean_rgb": [
+          0.16470588235292855,
+          0.43921568627455404,
+          0.6941176470587593
+        ],
+        "gray_grid": [
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549
+        ],
+        "hole_ratio": 0.0,
+        "edge_energy": 0.0
+      },
+      "quality": {
+        "usable": true,
+        "reasons": []
+      },
+      "source": "foreground-baseline",
+      "feature_provenance": {
+        "model": {
+          "model_id": "photo-measure-controlled-scene-baseline",
+          "version": "0.1.0",
+          "sha256": "9a2391713913220518aa36ddd1f84f84f3817f5e965e077981563bddda7c9fba",
+          "kind": "source-implementation"
+        },
+        "detector_options": {
+          "background_threshold": 45.0,
+          "min_area_px": 100,
+          "max_objects": 30
+        }
+      },
+      "assessment": {
+        "review_required": true,
+        "reference_bank_sha256": "93d251b611dfeec4d80801f686eadf5870cdb5495975878a2dea5a91b9837487",
+        "family": "default",
+        "status": "reference-consistent",
+        "reasons": [
+          "Features match at least one approved reference within configured thresholds; operator acceptance remains required."
+        ],
+        "specifications": [
+          {
+            "metric": "width_m",
+            "min": 0.095,
+            "max": 0.105,
+            "value": 0.1,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "height_m",
+            "min": 0.057,
+            "max": 0.063,
+            "value": 0.06,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "area_m2",
+            "min": 0.0057,
+            "max": 0.0063,
+            "value": 0.005999999999999997,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          }
+        ],
+        "reference_comparison": {
+          "nearest_reference_id": "item-001",
+          "distance_score": 0.0,
+          "exceeded_features": [],
+          "feature_deviations": {
+            "width": 0.0,
+            "height": 0.0,
+            "area": 0.0,
+            "aspect_ratio": 0.0,
+            "fill_ratio": 0.0,
+            "hole_ratio": 0.0,
+            "edge_energy": 0.0,
+            "mean_rgb": 0.0,
+            "grid_rms": 0.0,
+            "grid_peak": 0.0
+          },
+          "dimension_space": "metric"
+        }
+      },
+      "evidence": {
+        "kind": "original-still-with-derived-working-raster",
+        "original_sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690",
+        "working_raster_sha256": "d3fced4608fc6e1bbdc93a1a1376e6aa81161b98ce9534b094c9255e257e644c",
+        "width": 800,
+        "height": 480,
+        "orientation_normalized": true,
+        "calibration": {
+          "corners_px": [
+            [
+              0,
+              0
+            ],
+            [
+              800,
+              0
+            ],
+            [
+              800,
+              480
+            ],
+            [
+              0,
+              480
+            ]
+          ],
+          "width_m": 0.8,
+          "height_m": 0.48,
+          "image_width": 800,
+          "image_height": 480,
+          "coplanar_asserted": true,
+          "verified": false
+        }
+      }
+    },
+    {
+      "instance_id": "item-002",
+      "family": "default",
+      "bbox_px": [
+        350,
+        100,
+        100,
+        60
+      ],
+      "centroid_px": [
+        400.0,
+        130.0
+      ],
+      "touches_border": false,
+      "metrics": {
+        "width_px": 100.0,
+        "height_px": 60.0,
+        "area_px2": 6000,
+        "width_m": 0.09999999999999998,
+        "height_m": 0.06,
+        "area_m2": 0.005999999999999998
+      },
+      "features": {
+        "aspect_ratio": 1.6666666666666667,
+        "fill_ratio": 1.0,
+        "mean_rgb": [
+          0.16470588235292855,
+          0.43921568627455404,
+          0.6941176470587593
+        ],
+        "gray_grid": [
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549
+        ],
+        "hole_ratio": 0.0,
+        "edge_energy": 0.0
+      },
+      "quality": {
+        "usable": true,
+        "reasons": []
+      },
+      "source": "foreground-baseline",
+      "feature_provenance": {
+        "model": {
+          "model_id": "photo-measure-controlled-scene-baseline",
+          "version": "0.1.0",
+          "sha256": "9a2391713913220518aa36ddd1f84f84f3817f5e965e077981563bddda7c9fba",
+          "kind": "source-implementation"
+        },
+        "detector_options": {
+          "background_threshold": 45.0,
+          "min_area_px": 100,
+          "max_objects": 30
+        }
+      },
+      "assessment": {
+        "review_required": true,
+        "reference_bank_sha256": "93d251b611dfeec4d80801f686eadf5870cdb5495975878a2dea5a91b9837487",
+        "family": "default",
+        "status": "reference-consistent",
+        "reasons": [
+          "Features match at least one approved reference within configured thresholds; operator acceptance remains required."
+        ],
+        "specifications": [
+          {
+            "metric": "width_m",
+            "min": 0.095,
+            "max": 0.105,
+            "value": 0.09999999999999998,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "height_m",
+            "min": 0.057,
+            "max": 0.063,
+            "value": 0.06,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "area_m2",
+            "min": 0.0057,
+            "max": 0.0063,
+            "value": 0.005999999999999998,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          }
+        ],
+        "reference_comparison": {
+          "nearest_reference_id": "item-002",
+          "distance_score": 0.0,
+          "exceeded_features": [],
+          "feature_deviations": {
+            "width": 0.0,
+            "height": 0.0,
+            "area": 0.0,
+            "aspect_ratio": 0.0,
+            "fill_ratio": 0.0,
+            "hole_ratio": 0.0,
+            "edge_energy": 0.0,
+            "mean_rgb": 0.0,
+            "grid_rms": 0.0,
+            "grid_peak": 0.0
+          },
+          "dimension_space": "metric"
+        }
+      },
+      "evidence": {
+        "kind": "original-still-with-derived-working-raster",
+        "original_sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690",
+        "working_raster_sha256": "d3fced4608fc6e1bbdc93a1a1376e6aa81161b98ce9534b094c9255e257e644c",
+        "width": 800,
+        "height": 480,
+        "orientation_normalized": true,
+        "calibration": {
+          "corners_px": [
+            [
+              0,
+              0
+            ],
+            [
+              800,
+              0
+            ],
+            [
+              800,
+              480
+            ],
+            [
+              0,
+              480
+            ]
+          ],
+          "width_m": 0.8,
+          "height_m": 0.48,
+          "image_width": 800,
+          "image_height": 480,
+          "coplanar_asserted": true,
+          "verified": false
+        }
+      }
+    },
+    {
+      "instance_id": "item-003",
+      "family": "default",
+      "bbox_px": [
+        610,
+        100,
+        100,
+        60
+      ],
+      "centroid_px": [
+        660.0,
+        130.0
+      ],
+      "touches_border": false,
+      "metrics": {
+        "width_px": 100.0,
+        "height_px": 60.0,
+        "area_px2": 6000,
+        "width_m": 0.09999999999999998,
+        "height_m": 0.06,
+        "area_m2": 0.0059999999999999915
+      },
+      "features": {
+        "aspect_ratio": 1.6666666666666667,
+        "fill_ratio": 1.0,
+        "mean_rgb": [
+          0.16470588235292855,
+          0.43921568627455404,
+          0.6941176470587593
+        ],
+        "gray_grid": [
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549
+        ],
+        "hole_ratio": 0.0,
+        "edge_energy": 0.0
+      },
+      "quality": {
+        "usable": true,
+        "reasons": []
+      },
+      "source": "foreground-baseline",
+      "feature_provenance": {
+        "model": {
+          "model_id": "photo-measure-controlled-scene-baseline",
+          "version": "0.1.0",
+          "sha256": "9a2391713913220518aa36ddd1f84f84f3817f5e965e077981563bddda7c9fba",
+          "kind": "source-implementation"
+        },
+        "detector_options": {
+          "background_threshold": 45.0,
+          "min_area_px": 100,
+          "max_objects": 30
+        }
+      },
+      "assessment": {
+        "review_required": true,
+        "reference_bank_sha256": "93d251b611dfeec4d80801f686eadf5870cdb5495975878a2dea5a91b9837487",
+        "family": "default",
+        "status": "reference-consistent",
+        "reasons": [
+          "Features match at least one approved reference within configured thresholds; operator acceptance remains required."
+        ],
+        "specifications": [
+          {
+            "metric": "width_m",
+            "min": 0.095,
+            "max": 0.105,
+            "value": 0.09999999999999998,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "height_m",
+            "min": 0.057,
+            "max": 0.063,
+            "value": 0.06,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "area_m2",
+            "min": 0.0057,
+            "max": 0.0063,
+            "value": 0.0059999999999999915,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          }
+        ],
+        "reference_comparison": {
+          "nearest_reference_id": "item-003",
+          "distance_score": 0.0,
+          "exceeded_features": [],
+          "feature_deviations": {
+            "width": 0.0,
+            "height": 0.0,
+            "area": 0.0,
+            "aspect_ratio": 0.0,
+            "fill_ratio": 0.0,
+            "hole_ratio": 0.0,
+            "edge_energy": 0.0,
+            "mean_rgb": 0.0,
+            "grid_rms": 0.0,
+            "grid_peak": 0.0
+          },
+          "dimension_space": "metric"
+        }
+      },
+      "evidence": {
+        "kind": "original-still-with-derived-working-raster",
+        "original_sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690",
+        "working_raster_sha256": "d3fced4608fc6e1bbdc93a1a1376e6aa81161b98ce9534b094c9255e257e644c",
+        "width": 800,
+        "height": 480,
+        "orientation_normalized": true,
+        "calibration": {
+          "corners_px": [
+            [
+              0,
+              0
+            ],
+            [
+              800,
+              0
+            ],
+            [
+              800,
+              480
+            ],
+            [
+              0,
+              480
+            ]
+          ],
+          "width_m": 0.8,
+          "height_m": 0.48,
+          "image_width": 800,
+          "image_height": 480,
+          "coplanar_asserted": true,
+          "verified": false
+        }
+      }
+    },
+    {
+      "instance_id": "item-004",
+      "family": "default",
+      "bbox_px": [
+        90,
+        300,
+        100,
+        60
+      ],
+      "centroid_px": [
+        140.0,
+        330.0
+      ],
+      "touches_border": false,
+      "metrics": {
+        "width_px": 100.0,
+        "height_px": 60.0,
+        "area_px2": 6000,
+        "width_m": 0.1,
+        "height_m": 0.06,
+        "area_m2": 0.006000000000000009
+      },
+      "features": {
+        "aspect_ratio": 1.6666666666666667,
+        "fill_ratio": 1.0,
+        "mean_rgb": [
+          0.16470588235292855,
+          0.43921568627455404,
+          0.6941176470587593
+        ],
+        "gray_grid": [
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549
+        ],
+        "hole_ratio": 0.0,
+        "edge_energy": 0.0
+      },
+      "quality": {
+        "usable": true,
+        "reasons": []
+      },
+      "source": "foreground-baseline",
+      "feature_provenance": {
+        "model": {
+          "model_id": "photo-measure-controlled-scene-baseline",
+          "version": "0.1.0",
+          "sha256": "9a2391713913220518aa36ddd1f84f84f3817f5e965e077981563bddda7c9fba",
+          "kind": "source-implementation"
+        },
+        "detector_options": {
+          "background_threshold": 45.0,
+          "min_area_px": 100,
+          "max_objects": 30
+        }
+      },
+      "assessment": {
+        "review_required": true,
+        "reference_bank_sha256": "93d251b611dfeec4d80801f686eadf5870cdb5495975878a2dea5a91b9837487",
+        "family": "default",
+        "status": "reference-consistent",
+        "reasons": [
+          "Features match at least one approved reference within configured thresholds; operator acceptance remains required."
+        ],
+        "specifications": [
+          {
+            "metric": "width_m",
+            "min": 0.095,
+            "max": 0.105,
+            "value": 0.1,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "height_m",
+            "min": 0.057,
+            "max": 0.063,
+            "value": 0.06,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "area_m2",
+            "min": 0.0057,
+            "max": 0.0063,
+            "value": 0.006000000000000009,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          }
+        ],
+        "reference_comparison": {
+          "nearest_reference_id": "item-004",
+          "distance_score": 0.0,
+          "exceeded_features": [],
+          "feature_deviations": {
+            "width": 0.0,
+            "height": 0.0,
+            "area": 0.0,
+            "aspect_ratio": 0.0,
+            "fill_ratio": 0.0,
+            "hole_ratio": 0.0,
+            "edge_energy": 0.0,
+            "mean_rgb": 0.0,
+            "grid_rms": 0.0,
+            "grid_peak": 0.0
+          },
+          "dimension_space": "metric"
+        }
+      },
+      "evidence": {
+        "kind": "original-still-with-derived-working-raster",
+        "original_sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690",
+        "working_raster_sha256": "d3fced4608fc6e1bbdc93a1a1376e6aa81161b98ce9534b094c9255e257e644c",
+        "width": 800,
+        "height": 480,
+        "orientation_normalized": true,
+        "calibration": {
+          "corners_px": [
+            [
+              0,
+              0
+            ],
+            [
+              800,
+              0
+            ],
+            [
+              800,
+              480
+            ],
+            [
+              0,
+              480
+            ]
+          ],
+          "width_m": 0.8,
+          "height_m": 0.48,
+          "image_width": 800,
+          "image_height": 480,
+          "coplanar_asserted": true,
+          "verified": false
+        }
+      }
+    },
+    {
+      "instance_id": "item-005",
+      "family": "default",
+      "bbox_px": [
+        350,
+        300,
+        100,
+        60
+      ],
+      "centroid_px": [
+        400.0,
+        330.0
+      ],
+      "touches_border": false,
+      "metrics": {
+        "width_px": 100.0,
+        "height_px": 60.0,
+        "area_px2": 6000,
+        "width_m": 0.09999999999999998,
+        "height_m": 0.06,
+        "area_m2": 0.006000000000000005
+      },
+      "features": {
+        "aspect_ratio": 1.6666666666666667,
+        "fill_ratio": 1.0,
+        "mean_rgb": [
+          0.16470588235292855,
+          0.43921568627455404,
+          0.6941176470587593
+        ],
+        "gray_grid": [
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549
+        ],
+        "hole_ratio": 0.0,
+        "edge_energy": 0.0
+      },
+      "quality": {
+        "usable": true,
+        "reasons": []
+      },
+      "source": "foreground-baseline",
+      "feature_provenance": {
+        "model": {
+          "model_id": "photo-measure-controlled-scene-baseline",
+          "version": "0.1.0",
+          "sha256": "9a2391713913220518aa36ddd1f84f84f3817f5e965e077981563bddda7c9fba",
+          "kind": "source-implementation"
+        },
+        "detector_options": {
+          "background_threshold": 45.0,
+          "min_area_px": 100,
+          "max_objects": 30
+        }
+      },
+      "assessment": {
+        "review_required": true,
+        "reference_bank_sha256": "93d251b611dfeec4d80801f686eadf5870cdb5495975878a2dea5a91b9837487",
+        "family": "default",
+        "status": "reference-consistent",
+        "reasons": [
+          "Features match at least one approved reference within configured thresholds; operator acceptance remains required."
+        ],
+        "specifications": [
+          {
+            "metric": "width_m",
+            "min": 0.095,
+            "max": 0.105,
+            "value": 0.09999999999999998,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "height_m",
+            "min": 0.057,
+            "max": 0.063,
+            "value": 0.06,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "area_m2",
+            "min": 0.0057,
+            "max": 0.0063,
+            "value": 0.006000000000000005,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          }
+        ],
+        "reference_comparison": {
+          "nearest_reference_id": "item-005",
+          "distance_score": 0.0,
+          "exceeded_features": [],
+          "feature_deviations": {
+            "width": 0.0,
+            "height": 0.0,
+            "area": 0.0,
+            "aspect_ratio": 0.0,
+            "fill_ratio": 0.0,
+            "hole_ratio": 0.0,
+            "edge_energy": 0.0,
+            "mean_rgb": 0.0,
+            "grid_rms": 0.0,
+            "grid_peak": 0.0
+          },
+          "dimension_space": "metric"
+        }
+      },
+      "evidence": {
+        "kind": "original-still-with-derived-working-raster",
+        "original_sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690",
+        "working_raster_sha256": "d3fced4608fc6e1bbdc93a1a1376e6aa81161b98ce9534b094c9255e257e644c",
+        "width": 800,
+        "height": 480,
+        "orientation_normalized": true,
+        "calibration": {
+          "corners_px": [
+            [
+              0,
+              0
+            ],
+            [
+              800,
+              0
+            ],
+            [
+              800,
+              480
+            ],
+            [
+              0,
+              480
+            ]
+          ],
+          "width_m": 0.8,
+          "height_m": 0.48,
+          "image_width": 800,
+          "image_height": 480,
+          "coplanar_asserted": true,
+          "verified": false
+        }
+      }
+    },
+    {
+      "instance_id": "item-006",
+      "family": "default",
+      "bbox_px": [
+        610,
+        300,
+        80,
+        60
+      ],
+      "centroid_px": [
+        650.0,
+        330.0
+      ],
+      "touches_border": false,
+      "metrics": {
+        "width_px": 80.0,
+        "height_px": 60.0,
+        "area_px2": 4800,
+        "width_m": 0.08000000000000007,
+        "height_m": 0.06,
+        "area_m2": 0.004799999999999999
+      },
+      "features": {
+        "aspect_ratio": 1.3333333333333333,
+        "fill_ratio": 1.0,
+        "mean_rgb": [
+          0.1647058823529344,
+          0.43921568627455126,
+          0.6941176470587781
+        ],
+        "gray_grid": [
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549,
+          0.396078431372549
+        ],
+        "hole_ratio": 0.0,
+        "edge_energy": 0.0
+      },
+      "quality": {
+        "usable": true,
+        "reasons": []
+      },
+      "source": "foreground-baseline",
+      "feature_provenance": {
+        "model": {
+          "model_id": "photo-measure-controlled-scene-baseline",
+          "version": "0.1.0",
+          "sha256": "9a2391713913220518aa36ddd1f84f84f3817f5e965e077981563bddda7c9fba",
+          "kind": "source-implementation"
+        },
+        "detector_options": {
+          "background_threshold": 45.0,
+          "min_area_px": 100,
+          "max_objects": 30
+        }
+      },
+      "assessment": {
+        "review_required": true,
+        "reference_bank_sha256": "93d251b611dfeec4d80801f686eadf5870cdb5495975878a2dea5a91b9837487",
+        "family": "default",
+        "status": "outside-spec-estimate",
+        "reasons": [
+          "At least one estimated dimension is outside the explicit specification."
+        ],
+        "specifications": [
+          {
+            "metric": "width_m",
+            "min": 0.095,
+            "max": 0.105,
+            "value": 0.08000000000000007,
+            "review_required": true,
+            "status": "outside-spec-estimate",
+            "reason": "Estimated value is outside the configured bounds."
+          },
+          {
+            "metric": "height_m",
+            "min": 0.057,
+            "max": 0.063,
+            "value": 0.06,
+            "review_required": true,
+            "status": "within-spec-estimate",
+            "reason": "Estimated value is inside bounds; measurement uncertainty is not validated."
+          },
+          {
+            "metric": "area_m2",
+            "min": 0.0057,
+            "max": 0.0063,
+            "value": 0.004799999999999999,
+            "review_required": true,
+            "status": "outside-spec-estimate",
+            "reason": "Estimated value is outside the configured bounds."
+          }
+        ],
+        "reference_comparison": {
+          "nearest_reference_id": "item-002",
+          "distance_score": 1.6666666666666594,
+          "exceeded_features": [
+            "aspect_ratio",
+            "width"
+          ],
+          "feature_deviations": {
+            "width": 1.6666666666666594,
+            "height": 0.0,
+            "area": 0.9090909090909092,
+            "aspect_ratio": 1.333333333333334,
+            "fill_ratio": 0.0,
+            "hole_ratio": 0.0,
+            "edge_energy": 0.0,
+            "mean_rgb": 8.186214514609293e-14,
+            "grid_rms": 0.0,
+            "grid_peak": 0.0
+          },
+          "dimension_space": "metric"
+        }
+      },
+      "evidence": {
+        "kind": "original-still-with-derived-working-raster",
+        "original_sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690",
+        "working_raster_sha256": "d3fced4608fc6e1bbdc93a1a1376e6aa81161b98ce9534b094c9255e257e644c",
+        "width": 800,
+        "height": 480,
+        "orientation_normalized": true,
+        "calibration": {
+          "corners_px": [
+            [
+              0,
+              0
+            ],
+            [
+              800,
+              0
+            ],
+            [
+              800,
+              480
+            ],
+            [
+              0,
+              480
+            ]
+          ],
+          "width_m": 0.8,
+          "height_m": 0.48,
+          "image_width": 800,
+          "image_height": 480,
+          "coplanar_asserted": true,
+          "verified": false
+        }
+      }
+    }
+  ],
+  "summary": {
+    "object_count": 6,
+    "status_counts": {
+      "reference-consistent": 5,
+      "outside-spec-estimate": 1
+    },
+    "review_required": true
+  },
+  "quality": {
+    "usable": true,
+    "usable_objects": 6,
+    "total_objects": 6,
+    "detected_objects": 6
+  },
+  "calibration": {
+    "corners_px": [
+      [
+        0,
+        0
+      ],
+      [
+        800,
+        0
+      ],
+      [
+        800,
+        480
+      ],
+      [
+        0,
+        480
+      ]
+    ],
+    "width_m": 0.8,
+    "height_m": 0.48,
+    "image_width": 800,
+    "image_height": 480,
+    "coplanar_asserted": true,
+    "verified": false
+  },
+  "reference_bank": {
+    "bank_sha256": "93d251b611dfeec4d80801f686eadf5870cdb5495975878a2dea5a91b9837487",
+    "schema_version": "photo-measure-reference-bank/1"
+  }
+}

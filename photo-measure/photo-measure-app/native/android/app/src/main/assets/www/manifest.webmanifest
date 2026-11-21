@@ -1,0 +1,1 @@
+{"id":"./","name":"Photo Measure","short_name":"Measure","description":"Private on-device object, distance and space measurements.","start_url":"./","scope":"./","display":"standalone","background_color":"#f2f6f6","theme_color":"#12393c","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}

@@ -1,0 +1,1890 @@
+{
+  "archive_version": "0.2.1",
+  "license_status": "draft_for_owner_and_legal_review",
+  "components": {
+    "photo-measure-app": "0.2.0 with spatial capture and license-policy additions",
+    "photo-measure-vision-integration": "0.2.1"
+  },
+  "files": [
+    {
+      "path": "Diamond_Spatial_Measurement_Inspection_Handoff_0_2_0.docx",
+      "bytes": 46103,
+      "sha256": "24aadf3704e61fff0f29c5114b83f9332996fe0a7d78a9a9bc15e9772022dc35"
+    },
+    {
+      "path": "Diamond_Virtual_Lab_and_License_Handoff_0_2_1.docx",
+      "bytes": 190761,
+      "sha256": "18d792cc858e9ba7d237f2de327320094e0fb5d1ebf902a7d63a16aa0e193022"
+    },
+    {
+      "path": "LICENSE-DRAFT.txt",
+      "bytes": 9059,
+      "sha256": "aa0b32efca4758407c8bdffd0429a3a16d3976405756f758d807fa87e582f2f2"
+    },
+    {
+      "path": "LICENSING_POLICY.md",
+      "bytes": 4323,
+      "sha256": "5552b084a410b065359bcc035741e573e4c7b94f9c9da22a4e6fd416f9020c40"
+    },
+    {
+      "path": "START_HERE.md",
+      "bytes": 2745,
+      "sha256": "877a926fc3572d39dc42065db8d81cc822e35dcc27cab014980adbe8d0778a67"
+    },
+    {
+      "path": "photo-measure-app/FILE_MANIFEST.json",
+      "bytes": 14688,
+      "sha256": "074a094e001a6696f27d149b637928a379dd31567a53782072fd25502e6a172d"
+    },
+    {
+      "path": "photo-measure-app/LICENSE-DRAFT.txt",
+      "bytes": 9059,
+      "sha256": "aa0b32efca4758407c8bdffd0429a3a16d3976405756f758d807fa87e582f2f2"
+    },
+    {
+      "path": "photo-measure-app/LICENSING_POLICY.md",
+      "bytes": 4323,
+      "sha256": "5552b084a410b065359bcc035741e573e4c7b94f9c9da22a4e6fd416f9020c40"
+    },
+    {
+      "path": "photo-measure-app/README.md",
+      "bytes": 8627,
+      "sha256": "5223bb042b3facb01d6bc9fcc04842696a0a89b3d79bcc37fb8c588c4c34ee10"
+    },
+    {
+      "path": "photo-measure-app/START_HERE.md",
+      "bytes": 3179,
+      "sha256": "dbbf90853010e772149c352ee74a769ae8eb4c9d0b8537aa07ce34760de0b891"
+    },
+    {
+      "path": "photo-measure-app/THIRD_PARTY_NOTICES.md",
+      "bytes": 3542,
+      "sha256": "5cd6ec05139a0924d2149861fe1dbed673ba289aef49406c7390553cb5c0328f"
+    },
+    {
+      "path": "photo-measure-app/docs/HANDOFF.md",
+      "bytes": 24719,
+      "sha256": "6e82029cbc93abaabc430a361a2148eaddf672ade347a621394301a8ab78854e"
+    },
+    {
+      "path": "photo-measure-app/docs/Photo_Measure_Developer_Handoff.docx",
+      "bytes": 49715,
+      "sha256": "0d18d5dbdb9add667ed5177d44ef973d5a1db0061c5696d02613f9fe1f03a7c8"
+    },
+    {
+      "path": "photo-measure-app/docs/VALIDATION.md",
+      "bytes": 6977,
+      "sha256": "65ee0a6939aaa3f676e7334aba83ac85ecee7a23d7bcb27f7f119110524f716d"
+    },
+    {
+      "path": "photo-measure-app/docs/integration.md",
+      "bytes": 21301,
+      "sha256": "efca16b09383004469192f48ca08a806d8071b25da275a6db2af830989fb6bad"
+    },
+    {
+      "path": "photo-measure-app/docs/qa/browser-example-export.json",
+      "bytes": 12844,
+      "sha256": "60289a9a2c34248f8a617b5995b6043808e8a4847673cc968c84a299badce86b"
+    },
+    {
+      "path": "photo-measure-app/examples/core-box-capture.json",
+      "bytes": 408,
+      "sha256": "6319b0a9698d17996fd2b7db82bd1ecb603b45237118d2ab797ddebbb328f648"
+    },
+    {
+      "path": "photo-measure-app/examples/core-known-target.json",
+      "bytes": 220,
+      "sha256": "172ef7ab793d86e18fbfb1d2e8f8c0aa963eddb47ffc3d13bd18fd7e679867d4"
+    },
+    {
+      "path": "photo-measure-app/examples/core-room-capture.json",
+      "bytes": 403,
+      "sha256": "1139d1563aa4395f0ef1ad56cf088800e9c0c8dd2d4824779205872f2db8e649"
+    },
+    {
+      "path": "photo-measure-app/examples/vision-measurement.json",
+      "bytes": 1703,
+      "sha256": "9e76645060e2b61029296ef3bd261f972ef378928ee01b67afe25bceede8768f"
+    },
+    {
+      "path": "photo-measure-app/examples/vision-planar-request.json",
+      "bytes": 612,
+      "sha256": "8227ea5c6d028e87bf0ce5bfa2cc8312d042927b87241679981342b9eaea0f2a"
+    },
+    {
+      "path": "photo-measure-app/integrations/diamond-adapter.cjs",
+      "bytes": 1564,
+      "sha256": "a2aecabd74e0469017cd9ac8b2aea4e143212f52e1fea5d32a8b1fad4d22ca92"
+    },
+    {
+      "path": "photo-measure-app/integrations/measurement-cli.cjs",
+      "bytes": 10207,
+      "sha256": "4fd364b49a982a3efc6a08fb66ad3c0264b86f4689495646f09c6b9a587be374"
+    },
+    {
+      "path": "photo-measure-app/integrations/measurement-record.cjs",
+      "bytes": 12454,
+      "sha256": "3492053d99c0e201c2c8eb5cfcda5e4914bab5f55f0166f5fa7fcb98c1d165b1"
+    },
+    {
+      "path": "photo-measure-app/integrations/measurement.schema.json",
+      "bytes": 9304,
+      "sha256": "fc02deb1a6aad02fe81189f4c967e77b11d4e720691ef0bcf08b6e6b3848aa5f"
+    },
+    {
+      "path": "photo-measure-app/integrations/vision-adapter.cjs",
+      "bytes": 3130,
+      "sha256": "3f533a35a69476653832a84004ce3901a87b4261df9968f96809184584fb6826"
+    },
+    {
+      "path": "photo-measure-app/integrations/vision_bridge.py",
+      "bytes": 2971,
+      "sha256": "67a35b0a86d6d7d0f27958d3553c5a688beb6b0d3196c6fd639f58769253f6a1"
+    },
+    {
+      "path": "photo-measure-app/native/.gitignore",
+      "bytes": 159,
+      "sha256": "0e28c817c117304e51602f6cbfceffbb6151f15949331f58683efd0e134d2d98"
+    },
+    {
+      "path": "photo-measure-app/native/README.md",
+      "bytes": 10936,
+      "sha256": "9085c202ebc99e180bb3d46e3332ae66a5c57be7438d93a502d5a36fedb14ae6"
+    },
+    {
+      "path": "photo-measure-app/native/android/README.md",
+      "bytes": 3766,
+      "sha256": "a786374ace648aa376407a0e612fa05cff7e0887df7be4e46ba7e309ce3a33c3"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/build.gradle.kts",
+      "bytes": 701,
+      "sha256": "2b73c1df6b6f86a6b94a165b691cb942c9de702be0a3ccc0ace2d1f947951f15"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/AndroidManifest.xml",
+      "bytes": 1628,
+      "sha256": "3a442b3099939c0c0cdba09cb5a9236aed88d6cf2a263dbb7a8ea8351291fba7"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/app.css",
+      "bytes": 9849,
+      "sha256": "6049fa98cfbead7a88ee04f5327a902c7a269545cda61e571eb791a9aaeac706"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/app.js",
+      "bytes": 27317,
+      "sha256": "aa988f656a21c136ade1ac39bd4d49ae47e0ed52994b2a4d0ef1d35642ff7a0b"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/core/README.md",
+      "bytes": 8818,
+      "sha256": "70cafc13a3c4d9d968b08e3239129fbd6dad33c7a6e630e374a0608fb9375c80"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/core/measurement.js",
+      "bytes": 19891,
+      "sha256": "4eb517b778f58d31a66fc7ce016bd98e87cb7188efac8425ffcd52d9fc28da9e"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/core/planar.js",
+      "bytes": 8886,
+      "sha256": "1ed0ba575445458488e9bdce87b0690791bfc83e1cbe2948805e64a3a3a62ce4"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/icon.svg",
+      "bytes": 323,
+      "sha256": "4ebd25261cdf6755d86343733b5a28abc57e16658b1a860b5ecf394473279980"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/index.html",
+      "bytes": 13190,
+      "sha256": "34a90fa6af120c188dd1548860b3eab02cdc08c5c40c1dd1c8ecad4b92525746"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/manifest.webmanifest",
+      "bytes": 321,
+      "sha256": "e417e869247bb2c0440a9d1fceb62616b91c45a32b246ed30f6215f356b79698"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/planar/app.js",
+      "bytes": 24487,
+      "sha256": "6d724b2c29ba38a84d63d5c91771d37cf57c017e8b9cb6008323fdf528b62027"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/planar/index.html",
+      "bytes": 6882,
+      "sha256": "20d7f2fbd5bc8ecde8bb8485d6652e9a275c7866d04732898e264b3fd60e3b6d"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/planar/styles.css",
+      "bytes": 10435,
+      "sha256": "4f815dbcb688cc9163eee54f9db28c1a2a11630ef45bfea934e7877cf85353cb"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/assets/www/service-worker.js",
+      "bytes": 963,
+      "sha256": "0a325cc41077075e41eeb57156d40204c6a49fabd7b9781f5a3da79d7ff56ce9"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/java/com/generativegeniuses/photomeasure/ARCaptureActivity.kt",
+      "bytes": 17327,
+      "sha256": "e9f902fbe9abfcdb7264c00c37713ac1c2f8bced0543f18f2e786560787ec63d"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/java/com/generativegeniuses/photomeasure/CameraBackground.kt",
+      "bytes": 4076,
+      "sha256": "9496dca51318374009f84bde93601cf6e8b40f466afd31bcc9d243c19dc279d6"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/java/com/generativegeniuses/photomeasure/MainActivity.kt",
+      "bytes": 9641,
+      "sha256": "2e0801d792dec4dc93e9ab0d23bad756fea07511144ab2991c9e96dca950eaad"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/java/com/generativegeniuses/photomeasure/SpatialCaptureActivity.kt",
+      "bytes": 16175,
+      "sha256": "1c684ad0c017bcea8e43527fa418be952a7c28d7a09b7c7bba50b2c44dbb001a"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/java/com/generativegeniuses/photomeasure/SpatialCaptureRecorder.kt",
+      "bytes": 12751,
+      "sha256": "9aa90b826e148c5ee6720e3703428d96d5d8ad54492355dceed8037c23a4d230"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/res/values/strings.xml",
+      "bytes": 70,
+      "sha256": "d16e1adf343ed93b25318272c443c289fa43f08e38f6ea9b87eb073d3df10522"
+    },
+    {
+      "path": "photo-measure-app/native/android/app/src/main/res/values/styles.xml",
+      "bytes": 357,
+      "sha256": "942057b5e87e7e023081e6e930ca85eb230de59e4771192f2cf89ed8b57d889f"
+    },
+    {
+      "path": "photo-measure-app/native/android/build.gradle.kts",
+      "bytes": 143,
+      "sha256": "a738d7f2cf62d94f50c6c36d57326253dddbedd4e473815627e3baa10aaa9220"
+    },
+    {
+      "path": "photo-measure-app/native/android/gradle.properties",
+      "bytes": 103,
+      "sha256": "fa078c27c9e4bde28a029d673875b028884505efa436b68cf60e1ac0be5b679b"
+    },
+    {
+      "path": "photo-measure-app/native/android/settings.gradle.kts",
+      "bytes": 281,
+      "sha256": "b78efe3ed4f0f4e6267bcd3f9d7b69c6cf767517f5da9e4dcf98872d585bc877"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/ARMeasureViewController.swift",
+      "bytes": 11621,
+      "sha256": "766b543a70c074fb72a622099fbf9afaaa59e7013b839fc852473f0d2cb43b7a"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/AppDelegate.swift",
+      "bytes": 468,
+      "sha256": "59cc5357d5cc90e45ecae57617d3fdc7d5a13537b50e518b675db6ef9babd82b"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Info.plist",
+      "bytes": 1511,
+      "sha256": "1ff6971a6832cb42f7750af67dc266b560dc33f822d9220093bde3ce2a5973e5"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/MeasureWebViewController.swift",
+      "bytes": 8545,
+      "sha256": "28a9481cf6c93dd8ef82a0e0fae330fe32bbfc235cdd825e4f5c274bf4893dbb"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/PrivacyInfo.xcprivacy",
+      "bytes": 367,
+      "sha256": "6ae61890ed9548b952eb7421258aa85bbc8746ac4fa0e20469e88f0e199b8574"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/app.css",
+      "bytes": 9849,
+      "sha256": "6049fa98cfbead7a88ee04f5327a902c7a269545cda61e571eb791a9aaeac706"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/app.js",
+      "bytes": 27317,
+      "sha256": "aa988f656a21c136ade1ac39bd4d49ae47e0ed52994b2a4d0ef1d35642ff7a0b"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/core/README.md",
+      "bytes": 8818,
+      "sha256": "70cafc13a3c4d9d968b08e3239129fbd6dad33c7a6e630e374a0608fb9375c80"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/core/measurement.js",
+      "bytes": 19891,
+      "sha256": "4eb517b778f58d31a66fc7ce016bd98e87cb7188efac8425ffcd52d9fc28da9e"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/core/planar.js",
+      "bytes": 8886,
+      "sha256": "1ed0ba575445458488e9bdce87b0690791bfc83e1cbe2948805e64a3a3a62ce4"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/icon.svg",
+      "bytes": 323,
+      "sha256": "4ebd25261cdf6755d86343733b5a28abc57e16658b1a860b5ecf394473279980"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/index.html",
+      "bytes": 13190,
+      "sha256": "34a90fa6af120c188dd1548860b3eab02cdc08c5c40c1dd1c8ecad4b92525746"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/manifest.webmanifest",
+      "bytes": 321,
+      "sha256": "e417e869247bb2c0440a9d1fceb62616b91c45a32b246ed30f6215f356b79698"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/planar/app.js",
+      "bytes": 24487,
+      "sha256": "6d724b2c29ba38a84d63d5c91771d37cf57c017e8b9cb6008323fdf528b62027"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/planar/index.html",
+      "bytes": 6882,
+      "sha256": "20d7f2fbd5bc8ecde8bb8485d6652e9a275c7866d04732898e264b3fd60e3b6d"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/planar/styles.css",
+      "bytes": 10435,
+      "sha256": "4f815dbcb688cc9163eee54f9db28c1a2a11630ef45bfea934e7877cf85353cb"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/Resources/www/service-worker.js",
+      "bytes": 963,
+      "sha256": "0a325cc41077075e41eeb57156d40204c6a49fabd7b9781f5a3da79d7ff56ce9"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/SpatialCaptureRecorder.swift",
+      "bytes": 10483,
+      "sha256": "1b12135f6821aab7ddd69de7d4654e9e52c0d7149e70e9229f8bce27397004b7"
+    },
+    {
+      "path": "photo-measure-app/native/ios/PhotoMeasure/SpatialCaptureViewController.swift",
+      "bytes": 9891,
+      "sha256": "93391e185d0ecdb35708d520d14194bfdd6b748967379db416e3d1a9ac4590e3"
+    },
+    {
+      "path": "photo-measure-app/native/ios/README.md",
+      "bytes": 2477,
+      "sha256": "4ce02836ca30d613d7f3dfd159d67583d90a797887e82680daca71339f6a5b79"
+    },
+    {
+      "path": "photo-measure-app/native/ios/project.yml",
+      "bytes": 1121,
+      "sha256": "6b05ef48dc47e3b6f313678d29023ffc8f1ebd619d232acfa12b10bfeacca45f"
+    },
+    {
+      "path": "photo-measure-app/package.json",
+      "bytes": 358,
+      "sha256": "c08c7c86af5862b36fb6008e4a6a93b1cfa86b2ac20f3b71d65494e424b7282e"
+    },
+    {
+      "path": "photo-measure-app/scripts/package_release.py",
+      "bytes": 2556,
+      "sha256": "a622e0669944a89f50c30a37fd3b703d08b532b4e235a69e43b0ab54cf397013"
+    },
+    {
+      "path": "photo-measure-app/scripts/serve.mjs",
+      "bytes": 1866,
+      "sha256": "fc0bbb31ef6fc9975a445bd8461e072fd30e26a608e403fe12e810a9759baf72"
+    },
+    {
+      "path": "photo-measure-app/scripts/sync_native_assets.py",
+      "bytes": 705,
+      "sha256": "905fdc8af78881378cb173919a5e9a072e028c6ed89327d93c17454e333c05b7"
+    },
+    {
+      "path": "photo-measure-app/scripts/test.mjs",
+      "bytes": 724,
+      "sha256": "b9c11cfe8a68afe1c96af83b47ce0ff8e5028559d8eb54203040d476cb15a0c9"
+    },
+    {
+      "path": "photo-measure-app/start.bat",
+      "bytes": 369,
+      "sha256": "bc71b9c45a73a51daa125394cc71ec142daeb1a4415a65c85af2e2cf69b299df"
+    },
+    {
+      "path": "photo-measure-app/start.command",
+      "bytes": 540,
+      "sha256": "b60f6a4d85c62049edb4a744a09cdec21388f8dade3eaa70dc0fd6bf3af4078d"
+    },
+    {
+      "path": "photo-measure-app/tests/core.test.cjs",
+      "bytes": 11668,
+      "sha256": "e00b23dd594edca81c2891219236f94bde8078736358c43e577d805206f326a1"
+    },
+    {
+      "path": "photo-measure-app/tests/integration.test.cjs",
+      "bytes": 11390,
+      "sha256": "29de83cc25c4b839007d262dca9cb9f8ddf4a8721bab0cc62c928ab90933255b"
+    },
+    {
+      "path": "photo-measure-app/tests/package.test.cjs",
+      "bytes": 1620,
+      "sha256": "75647542b0036da3aff4496b4b9513bc2f08a4f4ef7b85dd0c9029458568bd38"
+    },
+    {
+      "path": "photo-measure-app/web/app.css",
+      "bytes": 9849,
+      "sha256": "6049fa98cfbead7a88ee04f5327a902c7a269545cda61e571eb791a9aaeac706"
+    },
+    {
+      "path": "photo-measure-app/web/app.js",
+      "bytes": 27317,
+      "sha256": "aa988f656a21c136ade1ac39bd4d49ae47e0ed52994b2a4d0ef1d35642ff7a0b"
+    },
+    {
+      "path": "photo-measure-app/web/core/README.md",
+      "bytes": 8818,
+      "sha256": "70cafc13a3c4d9d968b08e3239129fbd6dad33c7a6e630e374a0608fb9375c80"
+    },
+    {
+      "path": "photo-measure-app/web/core/measurement.js",
+      "bytes": 19891,
+      "sha256": "4eb517b778f58d31a66fc7ce016bd98e87cb7188efac8425ffcd52d9fc28da9e"
+    },
+    {
+      "path": "photo-measure-app/web/core/planar.js",
+      "bytes": 8886,
+      "sha256": "1ed0ba575445458488e9bdce87b0690791bfc83e1cbe2948805e64a3a3a62ce4"
+    },
+    {
+      "path": "photo-measure-app/web/icon.svg",
+      "bytes": 323,
+      "sha256": "4ebd25261cdf6755d86343733b5a28abc57e16658b1a860b5ecf394473279980"
+    },
+    {
+      "path": "photo-measure-app/web/index.html",
+      "bytes": 13190,
+      "sha256": "34a90fa6af120c188dd1548860b3eab02cdc08c5c40c1dd1c8ecad4b92525746"
+    },
+    {
+      "path": "photo-measure-app/web/manifest.webmanifest",
+      "bytes": 321,
+      "sha256": "e417e869247bb2c0440a9d1fceb62616b91c45a32b246ed30f6215f356b79698"
+    },
+    {
+      "path": "photo-measure-app/web/planar/app.js",
+      "bytes": 24487,
+      "sha256": "6d724b2c29ba38a84d63d5c91771d37cf57c017e8b9cb6008323fdf528b62027"
+    },
+    {
+      "path": "photo-measure-app/web/planar/index.html",
+      "bytes": 6882,
+      "sha256": "20d7f2fbd5bc8ecde8bb8485d6652e9a275c7866d04732898e264b3fd60e3b6d"
+    },
+    {
+      "path": "photo-measure-app/web/planar/styles.css",
+      "bytes": 10435,
+      "sha256": "4f815dbcb688cc9163eee54f9db28c1a2a11630ef45bfea934e7877cf85353cb"
+    },
+    {
+      "path": "photo-measure-app/web/service-worker.js",
+      "bytes": 963,
+      "sha256": "0a325cc41077075e41eeb57156d40204c6a49fabd7b9781f5a3da79d7ff56ce9"
+    },
+    {
+      "path": "photo-measure-vision-integration/.gitignore",
+      "bytes": 65,
+      "sha256": "bcd851dca4b154704299c82eb12d1be91cb83f6ee20199af7919146417a5fc71"
+    },
+    {
+      "path": "photo-measure-vision-integration/LICENSE-DRAFT.txt",
+      "bytes": 9059,
+      "sha256": "aa0b32efca4758407c8bdffd0429a3a16d3976405756f758d807fa87e582f2f2"
+    },
+    {
+      "path": "photo-measure-vision-integration/LICENSING_POLICY.md",
+      "bytes": 4323,
+      "sha256": "5552b084a410b065359bcc035741e573e4c7b94f9c9da22a4e6fd416f9020c40"
+    },
+    {
+      "path": "photo-measure-vision-integration/README.md",
+      "bytes": 9440,
+      "sha256": "a14fc996677d2b87c9bab668b2203e0a93ae1497af281b506389c524751e1750"
+    },
+    {
+      "path": "photo-measure-vision-integration/START_HERE.md",
+      "bytes": 3812,
+      "sha256": "f141ba73fe9e56281ca1fc018d12215bb6ec1c741aebc623184be04c2ac64753"
+    },
+    {
+      "path": "photo-measure-vision-integration/THIRD_PARTY_NOTICES.md",
+      "bytes": 2461,
+      "sha256": "63f2e7b0d5b5ec739a965e502bde2aa150777949668a3444c0c77715aa61991b"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/CONTRACT.md",
+      "bytes": 4791,
+      "sha256": "b8068e6099177c2c25630e9be9d41cf0703fb9ddb1ec54105f2068b963158722"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/DEVELOPER_HANDOFF.md",
+      "bytes": 21412,
+      "sha256": "7dca5aefd1deef9b3e2ceb7117da85433305c08f0d068f30a3a02366e2e8bc74"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/MOBILE_INTEGRATION.md",
+      "bytes": 8992,
+      "sha256": "19d681d25295929741e6628787cd527b8ada7f2de864acd84b3cdcda50596453"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/SPATIAL_CONTRACT.md",
+      "bytes": 6648,
+      "sha256": "faf34703f8e93a0cea5ecd4eab704788350167d257431ad8af4f315bbe02a1ea"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/SPATIAL_HANDOFF.md",
+      "bytes": 18014,
+      "sha256": "078fd69c4e4cc98cf5f142241b12a87b697eaae491a87ba2c15a76d9a8e92e4e"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/SPATIAL_MOBILE.md",
+      "bytes": 16882,
+      "sha256": "249cecdaba6e1aecd670c5f601985b8eb5ed3ae563c9f9a541a5a956d6fa925e"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/SPATIAL_VALIDATION.md",
+      "bytes": 6465,
+      "sha256": "dbeecb71df3619fd93ecfb8b6c89bbab26f4b3a54bd19609511eaa5a2dfe6c81"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/STATION_INTEGRATION.md",
+      "bytes": 22150,
+      "sha256": "b0a097eb6cf6f53d972689a86eabced7a47d0e04075b0939c70edbfcda3f2217"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/VALIDATION.md",
+      "bytes": 5121,
+      "sha256": "60a197d616fdb3ac1512f1524d98abd1e8e3d0b6ec4bcf63640dda9d21de6e23"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/VIRTUAL_LAB_HANDOFF.md",
+      "bytes": 22647,
+      "sha256": "7f5117ace2c726451d423d2cbbf105b086f0535f03107481a9dab5317d66725b"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/VIRTUAL_SCENE_FORMAT.md",
+      "bytes": 4452,
+      "sha256": "140054252ef1a1fea1e6f3e054b3194025c88ad963017bc9f2a1a41d7696246a"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/verification/full_test_run.txt",
+      "bytes": 24323,
+      "sha256": "e46707c38cbd71c0b98e5d84f25c391450724bceb03389d8eafa57c0680c9f34"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/verification/host_conformance_run.txt",
+      "bytes": 859,
+      "sha256": "5fa429591a8056c02b87ac35dc04aff1fe4c43d46faba5c6f935394970e6b562"
+    },
+    {
+      "path": "photo-measure-vision-integration/docs/verification/release_summary.json",
+      "bytes": 914,
+      "sha256": "97f82d5c6dccabeca521181680c3d2f5dc0e7718101e938f4fab20916320f351"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/balanced_scene.png",
+      "bytes": 2318,
+      "sha256": "5027cd7c6cd60c1674cc298f0c56984a725c71465e6c397561dd41ff7cc8a0aa"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/batch_scene.png",
+      "bytes": 2321,
+      "sha256": "be7df7eac757854f6d5fa6ccdc71e4fa810784fa63b79e7b969d269b3393d690"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/batch_video.mp4",
+      "bytes": 6226,
+      "sha256": "40de125f83dbf0afdec7d8594ec67fc444e0b4733a6cc7276ddbc69526e988c3"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/expected.json",
+      "bytes": 3455,
+      "sha256": "67c89ec91ddca90d229027ec7d265aa2830e96b803c932ae6ed058dd6cdab998"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/geometry_conformance.json",
+      "bytes": 4049,
+      "sha256": "6f047ed3167ed7adfbad79e060b380ed76c131d3adbadfd339e64162b142b2ce"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/image_config.json",
+      "bytes": 482,
+      "sha256": "7cb89d2aa24a93d87d2a3575c4d5ac991b86f0cf7b3c33031ad20e6b63161f18"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/known_good_scene.png",
+      "bytes": 2321,
+      "sha256": "4afe711a285cf360fa42e28649ff1b804a50b8cd772d60527a702cc143023de5"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/limits.json",
+      "bytes": 171,
+      "sha256": "4acb1e95c1e0b0facdb73843d16bd2bb7a90c4398e17fbef2f682d2dd818628d"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/measurement_records.py",
+      "bytes": 9271,
+      "sha256": "a96c543aa84391acd7c0f0436577097a04a73b858689f14062949cbb69f48cab"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/results/compare_report.json",
+      "bytes": 29891,
+      "sha256": "182b6cf73641d80d70247618f4b068208ecb9a9687e1316a775afdc528721960"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/results/inspection_report.json",
+      "bytes": 38979,
+      "sha256": "6cb1aafbed2d8cc21370ecefba5158c886a0f2a81af46177b013bcc5d37a96cb"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/results/measurement_attachment.json",
+      "bytes": 3459,
+      "sha256": "50513435ca9887b3feccfa951f552a5dd10917204973d16bedfa5dfe9968ef7b"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/results/reference_bank.json",
+      "bytes": 26840,
+      "sha256": "f9b3e81d2ff02f7792eaf6ff4a8074348dcf14b4221d6341c7e2e1b8b9916bf6"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/results/video_report.json",
+      "bytes": 207527,
+      "sha256": "8bc4abcede4c37d78edcf8f291b33f1c76449bc7020abe2b4c8c4de5847490d1"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/README.txt",
+      "bytes": 860,
+      "sha256": "168c98b64e5e0af631e8d9f9d72a3a3987614a84d354f96a103c0ffb3d27519b"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/config.json",
+      "bytes": 342,
+      "sha256": "8e2e6ef9f5653c4f4581b1c840cf202d2c50f8640c64462e4f86d362ea3c8a32"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/expected.json",
+      "bytes": 17993,
+      "sha256": "20b7b1d42c78df29dbe8f51e6edeebe5f612e22939d6bb8614a137b092202c86"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frame-000.png",
+      "bytes": 50145,
+      "sha256": "74105a74fc205a091405201546dd54eac16440b1dd96e3ddad5059a93f77d4fa"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frame-001.png",
+      "bytes": 50275,
+      "sha256": "424f6e5420c7ffb5537c8eecb74326aa21163587aa8df4315c26da58da61ab91"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frame-002.png",
+      "bytes": 50086,
+      "sha256": "bdc9a7d23be541b31beec7809551422adb2ef1ba523487c2b04bb5bdcd487ea2"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frame-003.png",
+      "bytes": 49376,
+      "sha256": "05e6b42bc2f165ab2e77308b6eefaa180dffd24fe7a2bd9cc6ff925ab12fe910"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frame-004.png",
+      "bytes": 49544,
+      "sha256": "90377c0825ed2f176c3409a478c8c399a682702319d127c8a0dccd960b032509"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frame-005.png",
+      "bytes": 50321,
+      "sha256": "266567aa1b86db273e0e8075d46275b57931cda1962a7f1657d2f81bfc3e119d"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frame-006.png",
+      "bytes": 51135,
+      "sha256": "bd87791f1dbfdf35394346523328c513507a34dfbba408e78e664475e4b0213a"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frame-007.png",
+      "bytes": 51384,
+      "sha256": "234a7bc301ca72f8276b3aa5497577ad6a343969b0c02fec0e2b8a6fc9fbd974"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/frames.json",
+      "bytes": 6650,
+      "sha256": "1fc445685989473a450f6b1e124bd05bae8cd00c6d4c43679284654ecf1d6996"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/intrinsics.json",
+      "bytes": 116,
+      "sha256": "271366e5f61bde6d1f548e88cb8eabd9859fdd3b74b904045ddbd50b0f260416"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/marker.svg",
+      "bytes": 3637,
+      "sha256": "cc197e5b51e0e221722a8b9de02f17340a05b30db82884983a8c9cb2263f7c06"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/mask-000.png",
+      "bytes": 1285,
+      "sha256": "dc551b9c8f115e89034d70dee6ecab4dfa06171490cd2770208a6828dfcd0b7f"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/mask-001.png",
+      "bytes": 1283,
+      "sha256": "30c7dd4667332dd95edeecf83e8f9163a06136aa6241e4987774a17efa06a3dc"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/mask-002.png",
+      "bytes": 1277,
+      "sha256": "7f9d221e091cfcfe1af072e9ce8a3966809463917c925dc3cbf5bd67ea1af623"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/mask-003.png",
+      "bytes": 1251,
+      "sha256": "73fa691445460afd99b0ba28b4f53cacc67699a6bda24e5855c1e8a8e11c9454"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/mask-004.png",
+      "bytes": 1265,
+      "sha256": "1c1ed0bad42801172674a7ae051a172cabf90663b36ab63b035c3be69a25ec7f"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/mask-005.png",
+      "bytes": 1292,
+      "sha256": "aad09e50cd7bd5b439582a09e3da6310a318c048cd3acb96df39350cd022b96d"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/mask-006.png",
+      "bytes": 1313,
+      "sha256": "9336d3671f921870bac50bde3162e09f33c96296b34668e105edec583c880608"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/mask-007.png",
+      "bytes": 1327,
+      "sha256": "f045298eebce24d1c42aaf912cb94bbcaea441f31d1d08c397cf5bedd58573ea"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/reconstruction_preview.png",
+      "bytes": 393955,
+      "sha256": "373641f66ccc6fafb448977b8bb53ee38c9bde2110ab2ba4bf358ab69db787ea"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/reference.json",
+      "bytes": 101,
+      "sha256": "9368009a4d4f8caeadf2d774f2da1ea7f328904c370f0067d40a5a29dda00ec3"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/results/observed_surface.ply",
+      "bytes": 549049,
+      "sha256": "f34072643f930649b16ffa2bf63e34c81fd584115a77778dc7b8e0914a38bd90"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/results/review_attachment.json",
+      "bytes": 1164,
+      "sha256": "48c870450052a9fc197cf3855da956ed839cfecb98f600de3137cee2043af486"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/results/scan.json",
+      "bytes": 9579539,
+      "sha256": "75c3321256b99bfb84bd78f87f5fb0014b09f2a8103ae50c7f1bacefffba4db0"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/results/summary.json",
+      "bytes": 411,
+      "sha256": "9d4ec663976a0537687692cf19f101637c0840e54c1303a38f90815afd5fc7e2"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial/scene.mp4",
+      "bytes": 183518,
+      "sha256": "687261a74840f8b8e303ec437931ba8db7b8be9749fc2dded726047d91166fce"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial_native_config.json",
+      "bytes": 130,
+      "sha256": "046d09871cb55142eafafb7469558f5ebd5eebccb3f3ba9bcc49f860d01e0ba1"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/spatial_vision_bridge.py",
+      "bytes": 4805,
+      "sha256": "c11213f9039e86ccab488c17090727f75221c3eb356bd19a452777fabd55a3ef"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/station_bridge_example.py",
+      "bytes": 11814,
+      "sha256": "4ccaa21f61144f4964feacea33092655fb853642efad140c913ec43fb06e44a9"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/video_config.json",
+      "bytes": 51,
+      "sha256": "7b8de5b1cc5a36c3e2aae685d7674cd8a8fdeae481c2b5b0bdf71451f54a612e"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/virtual_world_doc_preview.png",
+      "bytes": 149474,
+      "sha256": "c65a4190fb316f29af7dc967f992ffb9ecf08693b08db69749b7e88c2779c7b8"
+    },
+    {
+      "path": "photo-measure-vision-integration/examples/virtual_world_preview.png",
+      "bytes": 473994,
+      "sha256": "ef0b17b0c725d8dbed522a66b53894fe234e407eda4f85ec1433b8c11ff2867c"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/__init__.py",
+      "bytes": 367,
+      "sha256": "4ebe909cb85a634c3ad4cdc6aec649d9762e799736508a07d64493d37e066ae4"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/__main__.py",
+      "bytes": 29,
+      "sha256": "cf7390a2508a0fcad4777a4a629fc5212ab655cb45845975995f835676a834e3"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/cli.py",
+      "bytes": 6270,
+      "sha256": "a175d787cc14777ef5aaf735bbc5f89cfe4f710482bbefc4a1d514289ab820cd"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/comparison.py",
+      "bytes": 12272,
+      "sha256": "b659b6afadfe79f2d2413d1c8ec97c66cebb2029477256a83a77c8a68b34f830"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/geometry.py",
+      "bytes": 8120,
+      "sha256": "7f0e36fc2b03de5ab994758744b7b9ca9ef1aae44ee56c42a857d123bc96a909"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/images.py",
+      "bytes": 11994,
+      "sha256": "079ab4818fba81ef934241b195efec80dac2dd29222e15da92c486e1c1e61c37"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/pipeline.py",
+      "bytes": 19784,
+      "sha256": "9e29a4c7acd1f55c745057be9d6bb09378538e9cf7a58335df80182dce4d36c2"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/references.py",
+      "bytes": 14206,
+      "sha256": "782fe63d77860c36b7863133aacba569c0f89925777406c80540a568996020d3"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/server.py",
+      "bytes": 10292,
+      "sha256": "554be7bc8c2b62ba213d43993f98a6d760a9cdb11adf33e1f042a238310cdee8"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/spatial.py",
+      "bytes": 15019,
+      "sha256": "ddaa6b114948427edf4fb30bea7a2ea684fd4ce5aa114977423052c53360def0"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/spatial_assessment.py",
+      "bytes": 13441,
+      "sha256": "bf8a246abd3b33c294d9af65fa3c668dd1ee3f04ba65ab283667c3a60270e24f"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/spatial_capture.py",
+      "bytes": 11799,
+      "sha256": "9290a1419b5978292cfa9853ba73816bb48e50619a54afa691fc69fd540d5600"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/spatial_dense.py",
+      "bytes": 13894,
+      "sha256": "1d9f46ed9edf821a934b9706f49287334466d8e6a11b558b3a9e36547230bac8"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/spatial_geometry.py",
+      "bytes": 21527,
+      "sha256": "0bb41849be54be2f4aa5b2f31ed9c8f98d512430b410de0746d7377da98a3a73"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/spatial_reconstruction.py",
+      "bytes": 38846,
+      "sha256": "a1a781fe3ab6972a85e90bb34a4d2a337c94d78419482357a3876dfba3d854da"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/spatial_reference.py",
+      "bytes": 9250,
+      "sha256": "c7afeb9fa5458d4e24e74f29c5c63288d989106097f740c2e45bf4859d541d48"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/station_adapter.py",
+      "bytes": 20741,
+      "sha256": "a4ad3bdef6d18110353edefdeb3ac725ab63d190c2d8f301acb54010cd5d30aa"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/tracking.py",
+      "bytes": 5689,
+      "sha256": "1b851be81f143561564c0896bf6f434e7c8ab28b9bec7233571387ea8364f0c0"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/video.py",
+      "bytes": 8095,
+      "sha256": "1ccca717225df5ee7bf553f7a4dd9ac17d7f904b6ba222f44497c7356e9eb85e"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/virtual_benchmark.py",
+      "bytes": 27127,
+      "sha256": "019d0e165502db6e49b60da8d77652130517d8db4e926c1b3ba60dc247aa55bf"
+    },
+    {
+      "path": "photo-measure-vision-integration/photo_measure_vision/virtual_scene.py",
+      "bytes": 14781,
+      "sha256": "315ebedc07da96d7a9bdf293ffde770fadf39c039776f8301bbc07f2e4e79c37"
+    },
+    {
+      "path": "photo-measure-vision-integration/pyproject.toml",
+      "bytes": 1090,
+      "sha256": "427b000ac22d8920b3d80acb6910c8b21cb9cfa7072aeabb53a7e5b11b4de778"
+    },
+    {
+      "path": "photo-measure-vision-integration/requirements-dev.txt",
+      "bytes": 68,
+      "sha256": "5e19798684d70937e02b968d08d889d8272d5fd65aa16b27c256a18b3749faa7"
+    },
+    {
+      "path": "photo-measure-vision-integration/requirements-spatial.txt",
+      "bytes": 63,
+      "sha256": "b3e9ad5eb2eaf62c82fe7e5deaa1f382216acbefd4992c697f7d4a6a35247542"
+    },
+    {
+      "path": "photo-measure-vision-integration/requirements.txt",
+      "bytes": 47,
+      "sha256": "b72685b046d5e315bfd88dd3f75d2447357fef28ffeb7ea53e76c6170c48e46d"
+    },
+    {
+      "path": "photo-measure-vision-integration/schemas/analysis.schema.json",
+      "bytes": 6706,
+      "sha256": "a6b9130a0e80ff84d13bc1e8011eca9dffb58233791a734d2e7470c115aa4cb8"
+    },
+    {
+      "path": "photo-measure-vision-integration/schemas/spatial_capture.schema.json",
+      "bytes": 3795,
+      "sha256": "3a0a4c6cfd31786c83775f49ed7f0e46d11340da3558ed0837ce53d01d608359"
+    },
+    {
+      "path": "photo-measure-vision-integration/schemas/spatial_report.schema.json",
+      "bytes": 4827,
+      "sha256": "5be475542a1fdb6b86d5b0c6173886bbfaab84cf6c6905fce9577edec34d6fdd"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/build_handoff.py",
+      "bytes": 8015,
+      "sha256": "71d74097f71ef9b892bea30f2e90debed44c519926949c93a00df4b7f390bf76"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/build_spatial_handoff.py",
+      "bytes": 9425,
+      "sha256": "b65b7619425a4b19b42c83c4d61b883d933b8058ef5f5b0fdfcb9adb6da4b59f"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/generate_examples.py",
+      "bytes": 6122,
+      "sha256": "3a757ec81fa60526f79f39b4c51285288b535b5bf1ced881fba503516c4aef99"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/generate_spatial_examples.py",
+      "bytes": 11666,
+      "sha256": "969fe758f4ff3ae6a78b0050bc2a861c9f83102bf694f193b3b3947bd1240aec"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/package_release.py",
+      "bytes": 4827,
+      "sha256": "309fd5d3bc477ec7788c83a8735542f81e76dd1086832444897671c1ccd84089"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/package_spatial_release.py",
+      "bytes": 4987,
+      "sha256": "3824dbc1f24b8be81a6a240f77dcd870bdffec63a820a9b5a4c52ad048bc7bbc"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/package_virtual_release.py",
+      "bytes": 6262,
+      "sha256": "27be029e5dbd913f5704ae4fdd81b099a2ac59de4e6f04dec30d5781fe98e701"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/plot_spatial_demo.py",
+      "bytes": 2823,
+      "sha256": "e0d64c15b371b5b95b3aa0f31003a758c220f1375d929eb9abe514e4d116b8d9"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/plot_virtual_benchmark.py",
+      "bytes": 6613,
+      "sha256": "fe11f24f13ee0a38999b01d99fe59d35e9b5f53918abd1bd5809fdd2b8f24ba0"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/run_demo.py",
+      "bytes": 2756,
+      "sha256": "fe97014674d0f5e3a324ca98840f1e68cfe04ac954f2a7297c0b63d23f3231e7"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/run_spatial_demo.py",
+      "bytes": 2023,
+      "sha256": "33cfa3da58f0a93085224be8ab2b17020c220aa191f54a2c4aac19b6cc6987bd"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/run_virtual_benchmark.py",
+      "bytes": 2777,
+      "sha256": "b9b15084150ffddd136100efc3e1fd24a0eadf5cce3c4a49ba5ad3637ac0ec57"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/test_spatial_ui.py",
+      "bytes": 2175,
+      "sha256": "1f12104d26039796027a94b5c2410485fd369bfee6bd883d7dbf423713e195e5"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/test_ui.cjs",
+      "bytes": 9635,
+      "sha256": "d4fae2f098e8b302915c2537723c2129bd853d2b25054075668413b1229e719f"
+    },
+    {
+      "path": "photo-measure-vision-integration/scripts/write_virtual_handoff_source.py",
+      "bytes": 15336,
+      "sha256": "cca6a7cba02f672cf8906cd29d27c0bdc04b7f92423a25659cd068278a0bc886"
+    },
+    {
+      "path": "photo-measure-vision-integration/start.bat",
+      "bytes": 173,
+      "sha256": "8cc43f132b49286b8f813f68bafe48a27e25888c0658bae997e5105cd691c22a"
+    },
+    {
+      "path": "photo-measure-vision-integration/start.command",
+      "bytes": 174,
+      "sha256": "7f5ae4009abae33d4967f0004c30c9fa47c624a9d67f3200bfbef8d5ead16965"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_comparison.py",
+      "bytes": 5002,
+      "sha256": "431b8c95fc531521042e6e6b82b676380fd2d2286002b04760e7208984213083"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_geometry_images.py",
+      "bytes": 6622,
+      "sha256": "f1d8a9baeb8d8352d478fc80b5bb37f54c801eb1ea324fbf3b0dc13aac1b0e9d"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_measurement_records.py",
+      "bytes": 6809,
+      "sha256": "636e045de77f27d84b0f7db5ad5b607a217f97030b1c897cc17821e0d9251da1"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_pipeline.py",
+      "bytes": 11123,
+      "sha256": "02c257fe6b41a87d7b86bafb675c7dc966fce0e594dd88c1d65c131411513233"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_references.py",
+      "bytes": 5207,
+      "sha256": "92237165abfd0b3d1cd49cb2ac19db7e91c3057079f8a8d569c7e29fe25852f9"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_server.py",
+      "bytes": 7667,
+      "sha256": "05aa3636a5cf054a3eb4d730a65d77f742d701babef6ec8d4c294193994aa5dd"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_spatial_api.py",
+      "bytes": 12219,
+      "sha256": "067925e08e9aaca2b98f6a3948b358af303d95feb07cd214b96912aa99048eac"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_spatial_assessment.py",
+      "bytes": 7949,
+      "sha256": "39e5ce8941d88ddcec09da97dfd9ac817912193534ff6b051e0759c2981d7301"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_spatial_capture.py",
+      "bytes": 6513,
+      "sha256": "13d760e9d8eab1339f46a96514095278aa982cbcd86377269876ecb145d214cb"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_spatial_dense.py",
+      "bytes": 6062,
+      "sha256": "4dcb9f32b62398858963c48f30df06eaf7071dd370309a6dc38a477897f8685d"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_spatial_geometry.py",
+      "bytes": 8834,
+      "sha256": "a28ae4aeb2ff21323ebe8f81691b1d33a6b6e8fdfce6203e43bfe90dea0c75aa"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_spatial_reconstruction.py",
+      "bytes": 7419,
+      "sha256": "6a4b5953f55bd0747b901d619a194c3eed8a1b1fc02e40d972ff132d7fca94b1"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_spatial_reference.py",
+      "bytes": 3574,
+      "sha256": "37ae694a005387eb9467ef4edac3f8d8086f45788a252696a4d9671735c19501"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_spatial_server.py",
+      "bytes": 8337,
+      "sha256": "56a0524e9a04b742a1ff00ce44cca6f9a97b91f524683825e3c08fa818b9a005"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_station_adapter.py",
+      "bytes": 20670,
+      "sha256": "a2a5ea05ceedd7978f87369597d7153bdf6f8e823013a6f6a7db9d561aff98be"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_tracking.py",
+      "bytes": 2538,
+      "sha256": "daf39fbe340bda7a96bbfb2bf8532988163e51fd156179474b95819f20b569e0"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_video.py",
+      "bytes": 1947,
+      "sha256": "e014106e7f5267b87c9759b0fc1433907d2725d3d71c04f54d1e3cfb4b3a1f6c"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_virtual_benchmark.py",
+      "bytes": 11198,
+      "sha256": "2dc996595b2b684716857eb120662d1cdc3c62a5739fe226a9f206f5f3a94947"
+    },
+    {
+      "path": "photo-measure-vision-integration/tests/test_virtual_scene.py",
+      "bytes": 6556,
+      "sha256": "4a8925b1efa5539e70d4e4ea32e77659a80ff06c9057701e84f4cfee3c4b9fc6"
+    },
+    {
+      "path": "photo-measure-vision-integration/ui/app.js",
+      "bytes": 18441,
+      "sha256": "954dc9aaf27d35ea2217fb27d666b53d93eba8e73065cdd481c9930f91f1b384"
+    },
+    {
+      "path": "photo-measure-vision-integration/ui/index.html",
+      "bytes": 7105,
+      "sha256": "d5c41da91a60dab60588530ed030a1f36ee36e8f479d43d63d860d68a46399f2"
+    },
+    {
+      "path": "photo-measure-vision-integration/ui/spatial.css",
+      "bytes": 8769,
+      "sha256": "4dad3e65439ecaf2c18748848f781897ab2c2a41f4adf958bd843b03d6f0669d"
+    },
+    {
+      "path": "photo-measure-vision-integration/ui/spatial.html",
+      "bytes": 6853,
+      "sha256": "3457bbc5b04e51a37e634bed0abab684ab4ea816cf1052f2d329fcc022d9d019"
+    },
+    {
+      "path": "photo-measure-vision-integration/ui/spatial.js",
+      "bytes": 16086,
+      "sha256": "bf5700724f9d4811d9ce97e523a446a317a9c3ab2c39a45787f50d4d2881b195"
+    },
+    {
+      "path": "photo-measure-vision-integration/ui/style.css",
+      "bytes": 9445,
+      "sha256": "24c9ae89157ecacaa99eb0f04189d3b27b191e9efa0b6adc344a9621d2f390ba"
+    },
+    {
+      "path": "virtual-lab-results/BENCHMARK.md",
+      "bytes": 2920,
+      "sha256": "281c0fcaa8c10be9a534bcf6c8bac058fbaf1ffc7460a095009954ab5491ed81"
+    },
+    {
+      "path": "virtual-lab-results/COMBINED_TESTS.txt",
+      "bytes": 4064,
+      "sha256": "91ce4d3663ec085d03806e1d11d22ce6520740ed393d4c1a83ab9a7c3ccc3c05"
+    },
+    {
+      "path": "virtual-lab-results/INTEGRITY_TESTS.txt",
+      "bytes": 2512,
+      "sha256": "ca98f426eb47b10d854c10bd6659a080df697e9a3d0ac6bb8dff9c7aa84bdbff"
+    },
+    {
+      "path": "virtual-lab-results/RELEASE_VERIFICATION.json",
+      "bytes": 411,
+      "sha256": "c244bbfdf691ec8daa1a0c45d3a10134452fcfe5bcbf15d7283c07f944bb0c56"
+    },
+    {
+      "path": "virtual-lab-results/RUN_COMMAND.txt",
+      "bytes": 556,
+      "sha256": "73fecb8059ef2fd16c560e0540337d55b0fe41751c2a843b5c0f4170d25fcd5d"
+    },
+    {
+      "path": "virtual-lab-results/RUN_LOG.txt",
+      "bytes": 3601,
+      "sha256": "cf24f1be0f97f5371d7686cf2828d41978930d0595d4c4b3bf19a7ba4329dcc2"
+    },
+    {
+      "path": "virtual-lab-results/baseline/README.txt",
+      "bytes": 645,
+      "sha256": "23db5ec995e0740a525d5a54246197455175586e92292bc86b676238e5da496b"
+    },
+    {
+      "path": "virtual-lab-results/baseline/evaluation.json",
+      "bytes": 6349,
+      "sha256": "6c30447b402f91444c7a6f229413af93c6883f3f4a627748521de2c64d388f8e"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/config.json",
+      "bytes": 324,
+      "sha256": "5b78066ee76e8584a9cba7e1f45e9ff329d80ab097897357219caef69374591b"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frame-000.png",
+      "bytes": 54252,
+      "sha256": "6c854a0f0fddfe6ef53088756060bb1cae226cf1e89170a32400e0e9c1d27588"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frame-001.png",
+      "bytes": 52761,
+      "sha256": "04719f1e55b31f26d3c95425ee9d28ad28e21b44c5174628d03a162db9312f55"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frame-002.png",
+      "bytes": 50517,
+      "sha256": "71d750ee37b738ba84f591a120a6d1c45c9ce49a720d8edc8694d8d948b71c4f"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frame-003.png",
+      "bytes": 48208,
+      "sha256": "a60c5f608d9641f480274ff2b6a9f6cb4b033d82e3eb4d25261edd896f16d412"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frame-004.png",
+      "bytes": 48633,
+      "sha256": "dfe792c41bc9df0fa6c02186ba2bd58e47054cb7a5f9680e2081d4ce736205a7"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frame-005.png",
+      "bytes": 51273,
+      "sha256": "3c300db23d006cba978a7806dfca73ed1a8dbd9a94d98cb26038fa0c096361b0"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frame-006.png",
+      "bytes": 54485,
+      "sha256": "9750c02ee0c5cdd31000649db71f3f5f714a797bc8e573dea31d2176c1dd88a5"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frame-007.png",
+      "bytes": 56590,
+      "sha256": "e264e581c394db5d8d282efbce5341c3ca45243d4f656c5fc35585d99b58e316"
+    },
+    {
+      "path": "virtual-lab-results/baseline/inputs/frames.json",
+      "bytes": 955,
+      "sha256": "45881343cef52c94a0690b80f7ad2a5608c86bec71d6cc4a21a2d86767ddf645"
+    },
+    {
+      "path": "virtual-lab-results/baseline/reconstruction.json",
+      "bytes": 1310571,
+      "sha256": "f0a0f4ade9502e55a85b4f791340cc624e0b94f668e4a322cd7800595d04f10a"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/frame-000.npz",
+      "bytes": 611355,
+      "sha256": "a0f8fc85a51c13f2726e65bc4e6b0365e0df5199e46c18a3a15b9a8ad24bf4f7"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/frame-001.npz",
+      "bytes": 604922,
+      "sha256": "4958ff03b2561a3861e9a3a4027716d891fdb0b0ef2f852cd7b8b80b7562869c"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/frame-002.npz",
+      "bytes": 594276,
+      "sha256": "8062fe1eeb8244e3670d047da4fce83292ce15ee63034c19bb7435e400fac94b"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/frame-003.npz",
+      "bytes": 561097,
+      "sha256": "9e44777bd963c711ea73b693980491b3301caeb4b3f25fa21aba2e1c2999c39c"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/frame-004.npz",
+      "bytes": 561724,
+      "sha256": "0a8c322efcfe0a00e39537b7afa88ea26716307abdae36c9c62ff74f6abcf5df"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/frame-005.npz",
+      "bytes": 593545,
+      "sha256": "6093454cb513ef02731b83e48d3b24715ce345c269d50c2f85c4c74dd8039702"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/frame-006.npz",
+      "bytes": 603432,
+      "sha256": "07cdeee4adad993169bdae0f25eec706983d89723e4b4d350322473d02c48af7"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/frame-007.npz",
+      "bytes": 609127,
+      "sha256": "e713c455a31af183fb29048ffcb0416df69304794a292fff3654ad67cec3616f"
+    },
+    {
+      "path": "virtual-lab-results/baseline/truth/truth.json",
+      "bytes": 6903,
+      "sha256": "4a10dd84964592c6781d6e6f938579e358221e5ee71de970fceabd744fad4ec6"
+    },
+    {
+      "path": "virtual-lab-results/benchmark.csv",
+      "bytes": 1018,
+      "sha256": "39e56005dd5a7b307ec5bb5d0acc70001e7e9d3c9c7793667d2251a57204fefa"
+    },
+    {
+      "path": "virtual-lab-results/benchmark.json",
+      "bytes": 37699,
+      "sha256": "30c04b39d6a2af8d3c36b6865ce36bfe4826e3b070d064c1025abdde1bcb3f4b"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/README.txt",
+      "bytes": 645,
+      "sha256": "23db5ec995e0740a525d5a54246197455175586e92292bc86b676238e5da496b"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/evaluation.json",
+      "bytes": 5482,
+      "sha256": "b1921a000760427a255177c1f10f77a21ca1aa84d5054dccfb5907141ced1495"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/config.json",
+      "bytes": 324,
+      "sha256": "5b78066ee76e8584a9cba7e1f45e9ff329d80ab097897357219caef69374591b"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frame-000.png",
+      "bytes": 513991,
+      "sha256": "c665186de0830758f99556a31ba42f87b7a016e9a51af9cfde3c5cccfba95bbf"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frame-001.png",
+      "bytes": 513862,
+      "sha256": "148b4b57f10b0f97b6a250857bc49dc6d3530e95ca50707049f6842ef2c31b58"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frame-002.png",
+      "bytes": 513562,
+      "sha256": "3babe50e58c5cb7c7c6741f278548de536e38f66fb18172baff41a3dbd143e0c"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frame-003.png",
+      "bytes": 513131,
+      "sha256": "90997b9c69c0e5de3f440998a582dca27e2f1bea1a4a1b4a7639660b07ae25af"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frame-004.png",
+      "bytes": 513558,
+      "sha256": "2ea8f4348904316fd0e89242c87f374afc382a36ec6a8d395a7bc81f605daa35"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frame-005.png",
+      "bytes": 514335,
+      "sha256": "025c4c57b0872c7d993e9faf22306e9acfa069805f1f5972074594ac9456a0d3"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frame-006.png",
+      "bytes": 514593,
+      "sha256": "ee229cba0962ae900c9a7fe42fd8c5dbcc207ff473166543241f1d9536826798"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frame-007.png",
+      "bytes": 514236,
+      "sha256": "e33c40bfeb64b5ac3e00195d9c4c078c9c0a73243a8bd57a75e0de5a60a55a71"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/inputs/frames.json",
+      "bytes": 955,
+      "sha256": "45881343cef52c94a0690b80f7ad2a5608c86bec71d6cc4a21a2d86767ddf645"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/reconstruction.json",
+      "bytes": 986268,
+      "sha256": "c5bd4fa2f51fa4c103790e5eaa5ed3b4743a95d271ad249306dad2b4bfca2e1f"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/frame-000.npz",
+      "bytes": 611355,
+      "sha256": "a0f8fc85a51c13f2726e65bc4e6b0365e0df5199e46c18a3a15b9a8ad24bf4f7"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/frame-001.npz",
+      "bytes": 604922,
+      "sha256": "4958ff03b2561a3861e9a3a4027716d891fdb0b0ef2f852cd7b8b80b7562869c"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/frame-002.npz",
+      "bytes": 594276,
+      "sha256": "8062fe1eeb8244e3670d047da4fce83292ce15ee63034c19bb7435e400fac94b"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/frame-003.npz",
+      "bytes": 561097,
+      "sha256": "9e44777bd963c711ea73b693980491b3301caeb4b3f25fa21aba2e1c2999c39c"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/frame-004.npz",
+      "bytes": 561724,
+      "sha256": "0a8c322efcfe0a00e39537b7afa88ea26716307abdae36c9c62ff74f6abcf5df"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/frame-005.npz",
+      "bytes": 593545,
+      "sha256": "6093454cb513ef02731b83e48d3b24715ce345c269d50c2f85c4c74dd8039702"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/frame-006.npz",
+      "bytes": 603432,
+      "sha256": "07cdeee4adad993169bdae0f25eec706983d89723e4b4d350322473d02c48af7"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/frame-007.npz",
+      "bytes": 609127,
+      "sha256": "e713c455a31af183fb29048ffcb0416df69304794a292fff3654ad67cec3616f"
+    },
+    {
+      "path": "virtual-lab-results/blur_noise/truth/truth.json",
+      "bytes": 6905,
+      "sha256": "5c463c0d8fb2f8a11e1cfd34176812836dbec4cd0342de184256e71c189a3075"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/README.txt",
+      "bytes": 645,
+      "sha256": "23db5ec995e0740a525d5a54246197455175586e92292bc86b676238e5da496b"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/evaluation.json",
+      "bytes": 5463,
+      "sha256": "9abbbfbad4b883be354a20718b93d7490e214b83f3d1fd205a76972dd08961ed"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/config.json",
+      "bytes": 324,
+      "sha256": "5b78066ee76e8584a9cba7e1f45e9ff329d80ab097897357219caef69374591b"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frame-000.png",
+      "bytes": 3550,
+      "sha256": "d2e4d3f06bf12967e4f4ab9d443486313914dc2a064f204c3604ad3b865a3bc8"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frame-001.png",
+      "bytes": 3278,
+      "sha256": "e8dcd32ef64427c1bc3d75b8c191ee20fc7c3c56cece6df7a4b077872cf11bcc"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frame-002.png",
+      "bytes": 3159,
+      "sha256": "e4ba38065c801e1b92c712ddae01a662bf0609829a5464892e898c958f1ea350"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frame-003.png",
+      "bytes": 3107,
+      "sha256": "6b7bf6dfcd8efad89b9c581b60162e8f929a09b72711d104ef065b9e22e7afae"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frame-004.png",
+      "bytes": 3078,
+      "sha256": "c3de4ebf2f92e56b61e5aaaca1d2fa68b385fe78e13a04f7513075f8e324cb7a"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frame-005.png",
+      "bytes": 3183,
+      "sha256": "d12e8a96206dd7a45c2d47b41842466b061237edd3aa16bd2a3280bfe3a6faef"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frame-006.png",
+      "bytes": 3443,
+      "sha256": "35091f8efaa9ab2cfeea182362156dfe1ae7715204e6aa6fbe8dedaa56747638"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frame-007.png",
+      "bytes": 3574,
+      "sha256": "56342d32f8133a6cf649c9028cdf212e1f5a4ae17f86344f04507cbe995b6be8"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/inputs/frames.json",
+      "bytes": 955,
+      "sha256": "45881343cef52c94a0690b80f7ad2a5608c86bec71d6cc4a21a2d86767ddf645"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/reconstruction.json",
+      "bytes": 203340,
+      "sha256": "d64c3fa08c2b05db7ebee572ae62ea4ccef6fa6104c36c4e56a9e0ae0fd051f8"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/frame-000.npz",
+      "bytes": 611355,
+      "sha256": "a0f8fc85a51c13f2726e65bc4e6b0365e0df5199e46c18a3a15b9a8ad24bf4f7"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/frame-001.npz",
+      "bytes": 604922,
+      "sha256": "4958ff03b2561a3861e9a3a4027716d891fdb0b0ef2f852cd7b8b80b7562869c"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/frame-002.npz",
+      "bytes": 594276,
+      "sha256": "8062fe1eeb8244e3670d047da4fce83292ce15ee63034c19bb7435e400fac94b"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/frame-003.npz",
+      "bytes": 561097,
+      "sha256": "9e44777bd963c711ea73b693980491b3301caeb4b3f25fa21aba2e1c2999c39c"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/frame-004.npz",
+      "bytes": 561724,
+      "sha256": "0a8c322efcfe0a00e39537b7afa88ea26716307abdae36c9c62ff74f6abcf5df"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/frame-005.npz",
+      "bytes": 593545,
+      "sha256": "6093454cb513ef02731b83e48d3b24715ce345c269d50c2f85c4c74dd8039702"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/frame-006.npz",
+      "bytes": 603432,
+      "sha256": "07cdeee4adad993169bdae0f25eec706983d89723e4b4d350322473d02c48af7"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/frame-007.npz",
+      "bytes": 609127,
+      "sha256": "e713c455a31af183fb29048ffcb0416df69304794a292fff3654ad67cec3616f"
+    },
+    {
+      "path": "virtual-lab-results/low_texture/truth/truth.json",
+      "bytes": 6906,
+      "sha256": "1070a9f912e3cf4e9b71e7eb24bc67a49c7ab61883412bb2bbda6b51a40e4877"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/README.txt",
+      "bytes": 645,
+      "sha256": "23db5ec995e0740a525d5a54246197455175586e92292bc86b676238e5da496b"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/evaluation.json",
+      "bytes": 4489,
+      "sha256": "0e82f9a8553c94658b9a2512b89fcd73b03a11aec04fdc872317ece6765fc7b1"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/config.json",
+      "bytes": 324,
+      "sha256": "5b78066ee76e8584a9cba7e1f45e9ff329d80ab097897357219caef69374591b"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frame-000.png",
+      "bytes": 53952,
+      "sha256": "963086d9831f0e4a7342790fdd7667e48571dbe9fa670352fcf555c7ff8cc94c"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frame-001.png",
+      "bytes": 52614,
+      "sha256": "897125a477aa39832247283cb753f12536df881b73fdbbdf4be9cdcbcc837221"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frame-002.png",
+      "bytes": 50328,
+      "sha256": "8c70ecdad48b4b030579f3ddfe1fbffdc4f7e7191213c99046010f9a1bff9461"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frame-003.png",
+      "bytes": 47973,
+      "sha256": "a5e94326fc3e174329b39b9a87b264f91fbe24a89112b5d2c58c660980701a43"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frame-004.png",
+      "bytes": 48439,
+      "sha256": "c2df04e4401f5d0c2617d97f9116ffb755cd9316576b299353219ed9683fb793"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frame-005.png",
+      "bytes": 51085,
+      "sha256": "9095c0d55a07302c4aa95049269ebc93ac226924d3c00e0dbe31736c838f9dba"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frame-006.png",
+      "bytes": 54186,
+      "sha256": "6bf3f7e2372734e07d5d5a5388f878ef1bda9f01412a9dcf935e5b411f848e25"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frame-007.png",
+      "bytes": 56251,
+      "sha256": "211a6d10370dec76ff61e4fe649b80d68b518b79e73a5cac6709efe16642e192"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/inputs/frames.json",
+      "bytes": 955,
+      "sha256": "45881343cef52c94a0690b80f7ad2a5608c86bec71d6cc4a21a2d86767ddf645"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/reconstruction.json",
+      "bytes": 21936,
+      "sha256": "db26e076eccf3f12646b7e5687a580ef03ece24c3d34374e35d460ceb3ed4e9a"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/frame-000.npz",
+      "bytes": 611368,
+      "sha256": "db1571bc02f60601af05114a2d5f4130a1fe39f9ba881dccc28fb18cbb76815a"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/frame-001.npz",
+      "bytes": 604951,
+      "sha256": "1d160ace1fc610e863e6307bd75a611327a469efd759ee84ed806a1aed8de823"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/frame-002.npz",
+      "bytes": 594350,
+      "sha256": "93678eb4f0ce50f6c3c9524fd157aa3e576757ac67ae7fd68101427ee2922770"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/frame-003.npz",
+      "bytes": 561328,
+      "sha256": "e3528b25f43e27792ee8736dba6ff354b71857981e3cfe012081b44a3ede67de"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/frame-004.npz",
+      "bytes": 561825,
+      "sha256": "a4a834e3b69bd99cbbd6e2dd4106c7a6e9239f886455e1d34b0055f690a39ebb"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/frame-005.npz",
+      "bytes": 593552,
+      "sha256": "bcad2c7be2b4f41aeccd5f29f4f143158a6f62002f031aa054f9207a117f3671"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/frame-006.npz",
+      "bytes": 603434,
+      "sha256": "4e747b6a0638d6aba7fe588f3d9aad98f4020d674a503c8daa81752f538d2cdb"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/frame-007.npz",
+      "bytes": 609142,
+      "sha256": "a813de91bd36739374b6b2285bb56a2d854b7619638a16b02151761f27addee6"
+    },
+    {
+      "path": "virtual-lab-results/missing_reference/truth/truth.json",
+      "bytes": 6912,
+      "sha256": "0356f7d66203fd9b1d0a8c2f5d6a8d16ee67ba6e597f333416c1557ec1d4fce0"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/README.txt",
+      "bytes": 645,
+      "sha256": "23db5ec995e0740a525d5a54246197455175586e92292bc86b676238e5da496b"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/evaluation.json",
+      "bytes": 4599,
+      "sha256": "eff08fa6c817d2c905d696caf05c1b48682ef5eb91657fca1d3a3004a8685311"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/config.json",
+      "bytes": 324,
+      "sha256": "5b78066ee76e8584a9cba7e1f45e9ff329d80ab097897357219caef69374591b"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frame-000.png",
+      "bytes": 52724,
+      "sha256": "912d53f38af90ecdf8daa47ba79a1ca579d9b2eb70a1ccd38a3ec55d686011c1"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frame-001.png",
+      "bytes": 51284,
+      "sha256": "c3d2732785df6a30137f0509e71ec10808baf2c910e62b38206705e30e54d975"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frame-002.png",
+      "bytes": 49979,
+      "sha256": "e83fe1f0f071d12ba4d9c354ef9a9f00b62b535da8bd833b22f5f79ab384b86b"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frame-003.png",
+      "bytes": 47518,
+      "sha256": "280bd02e3474a2a4cabbe9de87c4b512c747592fad52a0e4edff4e69f6d58f98"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frame-004.png",
+      "bytes": 46943,
+      "sha256": "bd87f8c4e2f0d0fec5e558cc2e6a363ba45133ba452e7ef01d130760b613c875"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frame-005.png",
+      "bytes": 48952,
+      "sha256": "4dd2024f125bc54482d9bb8f3b7076ff3eb6ac96450309f92c3faa508f8e3c31"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frame-006.png",
+      "bytes": 50605,
+      "sha256": "0413ce561d35432c353a39e766f9f1d6c17cec0be922e0f2cd2e2e19821be277"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frame-007.png",
+      "bytes": 52166,
+      "sha256": "2d4d7c9f22820e345703236bb8d0448067c206b724550bb406d3855fd10ed6b9"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/inputs/frames.json",
+      "bytes": 955,
+      "sha256": "45881343cef52c94a0690b80f7ad2a5608c86bec71d6cc4a21a2d86767ddf645"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/reconstruction.json",
+      "bytes": 41034,
+      "sha256": "5a7b383ba4f6c5ea44187a1393d351f17b303aa935d71743e1231d12a41092b6"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/frame-000.npz",
+      "bytes": 601275,
+      "sha256": "d86ef26a61ec64c4fcf5e419f18ac7b414ecf7ab4cea6010efa77d19dddd19cc"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/frame-001.npz",
+      "bytes": 592618,
+      "sha256": "35d08f91cad17eeb116942a49aa4654f46931a363088f8f97288a879ddd83f47"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/frame-002.npz",
+      "bytes": 545528,
+      "sha256": "d524d451560325dd1a5568305d40aa0533b84d85eedbf0e5661874340fbf7159"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/frame-003.npz",
+      "bytes": 517013,
+      "sha256": "808c785098673fd76dfee745acbdf3c140554234aa52107af2433962ada96efe"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/frame-004.npz",
+      "bytes": 513739,
+      "sha256": "7b359bd656cbaec18603307c17c2f1dcbaa308392f14b36761ddcc437f1b8e3e"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/frame-005.npz",
+      "bytes": 543430,
+      "sha256": "594d01e9708cad92bf0a5e908de3250ec4235ac178f75a5c464c53ccd6ac1539"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/frame-006.npz",
+      "bytes": 589493,
+      "sha256": "0aecfd5a8875ee76e5f7c2ec486e4c37e29f96d85c7a1d856f749af13493cfd5"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/frame-007.npz",
+      "bytes": 596852,
+      "sha256": "09cf83c60089e0165348e5871e530cf60906759a432a90f40db7ce66a3a59bb6"
+    },
+    {
+      "path": "virtual-lab-results/pure_rotation/truth/truth.json",
+      "bytes": 6812,
+      "sha256": "5bc9e91b7c6e34f833ffd70c4c0d0b750902bdc8088b79dc6835da93bb06991b"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/README.txt",
+      "bytes": 645,
+      "sha256": "23db5ec995e0740a525d5a54246197455175586e92292bc86b676238e5da496b"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/evaluation.json",
+      "bytes": 6366,
+      "sha256": "94087a9309bb5203821534940700b14f442852f644689d5072db56c71fc18422"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/config.json",
+      "bytes": 324,
+      "sha256": "5b78066ee76e8584a9cba7e1f45e9ff329d80ab097897357219caef69374591b"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frame-000.png",
+      "bytes": 55137,
+      "sha256": "1602a6cfceec9d65cdbd8819d97a1067de6b2ae32dce2c77d126f4b38f0c7657"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frame-001.png",
+      "bytes": 53592,
+      "sha256": "84d1e8e5e680be1af12311642f87d6de87d9d36f973ba68906a98857f9c6a871"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frame-002.png",
+      "bytes": 51203,
+      "sha256": "acd4ccd83810569caba26cf264900b10590e3e03622b23c2d7cf8a886851e091"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frame-003.png",
+      "bytes": 48839,
+      "sha256": "b25cf439fa40bef619dc76831717874447c8ed365d9483d64e3083bae2c0cb23"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frame-004.png",
+      "bytes": 49427,
+      "sha256": "d49deb90378a25838cf0448fa7ab6513bf8877bdec4b8024660f0266497c6827"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frame-005.png",
+      "bytes": 52117,
+      "sha256": "3509d67d9abe1b5b4c6007a5c4c85c350c3407452290c9d0f7f29350ba524243"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frame-006.png",
+      "bytes": 55664,
+      "sha256": "67cbba0cd343a45a31128ca14e6132349a01c13e90c51b17cef81d9e79d47129"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frame-007.png",
+      "bytes": 57758,
+      "sha256": "534c904f7cddc47b04125e4f767c4960e917599832688bbe1ed9b21d448fb636"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/inputs/frames.json",
+      "bytes": 955,
+      "sha256": "45881343cef52c94a0690b80f7ad2a5608c86bec71d6cc4a21a2d86767ddf645"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/reconstruction.json",
+      "bytes": 1291913,
+      "sha256": "c0685b38c3da100041f0133ea8c2606952cbfff7355006015c62da18f9f77042"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/frame-000.npz",
+      "bytes": 619899,
+      "sha256": "7b6b756d86e52fcd2a8e94461e6544b2e91c822fbf88ac26519d3a7726cc6a36"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/frame-001.npz",
+      "bytes": 613748,
+      "sha256": "da6ee63e692a61f2181e9a7d894d3fb35d29dc89ad4a93e273114c8b04d47581"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/frame-002.npz",
+      "bytes": 603264,
+      "sha256": "6ac1553987bb327585122cba5302d648ae6d1bf4e7fcb0117e3b77bd8c10f03b"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/frame-003.npz",
+      "bytes": 569426,
+      "sha256": "83acd2affe66283b5d20dd52700b195dad5e236b02a48c0297b11c39ceea0c70"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/frame-004.npz",
+      "bytes": 570277,
+      "sha256": "c54eb34dd0f6ebbfabe2811235f204e2c2d49e4ebe4d7234f68fd7b905c8d5c8"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/frame-005.npz",
+      "bytes": 603224,
+      "sha256": "4e87e130330302331fda1e9484668adec95970fd8ed76efdcf58f7c2527cbf00"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/frame-006.npz",
+      "bytes": 613679,
+      "sha256": "43318f818fc6536256844d72915a95ee22fa0aaf920a27bbabcdc2105fccd8e7"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/frame-007.npz",
+      "bytes": 620443,
+      "sha256": "8669c0f44bfdc62ba1d1b0d4648eab99b1039a60872b631994370646d61174fe"
+    },
+    {
+      "path": "virtual-lab-results/size_outlier/truth/truth.json",
+      "bytes": 6936,
+      "sha256": "fc574fa745b963d28bde9b544181d2efc7494727c75d23fe39f10e72c257d762"
+    }
+  ]
+}

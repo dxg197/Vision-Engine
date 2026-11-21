@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102c35">
+  <meta name="description" content="Estimate lengths and gaps from a photo using a known rectangle on the same flat surface. A browser-local measurement prototype.">
+  <title>Photo Measure</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="../core/planar.js" defer></script>
+  <script src="../core/measurement.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Photo Measure home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22 22 5l5 5-17 17z"/><path d="m11 16 3 3m2-8 3 3m2-8 3 3"/></svg><span>Photo Measure</span></a>
+    <span class="tag">Working prototype</span>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">A ruler for your photos</p><h1>Put a size to what you see.</h1><p class="lead">Use a known rectangle to estimate lengths and gaps on the same flat surface.</p></div>
+      <div class="photo-actions"><label class="button primary" for="cameraInput">Take a photo</label><label class="button secondary" for="fileInput">Choose a photo</label><button id="demoButton" class="text-button">Try the example</button></div>
+      <input id="cameraInput" class="file-input" type="file" accept="image/*" capture="environment"><input id="fileInput" class="file-input" type="file" accept="image/*">
+    </section>
+    <div class="workspace">
+      <section class="viewer" aria-label="Photo measurement workspace">
+        <div class="viewer-header"><span id="photoTitle">Practice image · illustration</span><span class="local-label">Photo stays in this browser</span></div>
+        <div class="status-strip"><span id="stepLabel" class="step-label">Measure</span><p id="instruction" aria-live="polite">Tap two points on the surface.</p></div>
+        <div id="viewport" class="viewport">
+          <div id="imageStage" class="image-stage"><img id="photo" alt="Practice surface with a reference rectangle and a flat panel" draggable="false"><svg id="overlay" role="application" aria-label="Tap the image to place reference corners or measurement points. Use the coordinate controls below as a keyboard alternative."></svg></div>
+        </div>
+        <div class="viewer-toolbar"><div class="tool-group"><button id="undoButton" class="small-button">Undo point</button><button id="panButton" class="small-button" aria-pressed="false">Move image</button></div><label class="zoom-label" for="zoom">Zoom <select id="zoom"><option value="1">Fit</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select></label></div>
+        <p class="image-tip" id="imageTip">Drag a numbered corner or an endpoint to adjust it. Zoom in for precise placement.</p>
+        <div id="notice" class="notice" role="status" hidden></div>
+        <details class="coordinate-tools"><summary>Place a point by coordinates</summary><p>Percentages run from the image’s left and top edges. This also works with a keyboard.</p><div class="coordinate-row"><label>X (%)<input id="coordX" type="number" min="0" max="100" value="50" step="0.1"></label><label>Y (%)<input id="coordY" type="number" min="0" max="100" value="50" step="0.1"></label><button id="addCoordinate" class="small-button">Place point</button></div></details>
+      </section>
+      <aside class="controls">
+        <section class="panel reference-panel"><div class="panel-heading"><h2>Set the scale</h2><span id="calibrationBadge" class="badge">Reference ready</span></div>
+          <label for="preset">Reference rectangle</label><select id="preset"><option value="custom">Custom rectangle</option><option value="letter">US letter paper</option><option value="a4">A4 paper</option></select>
+          <div class="dimension-row"><label for="refWidth">Width<input id="refWidth" type="number" min="0.001" step="any" value="20" inputmode="decimal"></label><label for="refHeight">Height<input id="refHeight" type="number" min="0.001" step="any" value="15" inputmode="decimal"></label><label for="refUnit">Unit<select id="refUnit"><option value="mm">mm</option><option value="cm" selected>cm</option><option value="m">m</option><option value="in">in</option><option value="ft">ft</option></select></label></div>
+          <div class="reference-guide"><svg viewBox="0 0 120 76" role="img" aria-label="Select corners 1, 2, 3, and 4 around the rectangle, starting with the width edge from 1 to 2"><path d="M15 15h90v46H15z"/><text x="13" y="12">1</text><text x="102" y="12">2</text><text x="102" y="75">3</text><text x="13" y="75">4</text><text class="dimension-text" x="60" y="42">width</text></svg><p>Tap four corners in order around the rectangle. The edge from <strong>1 to 2 is the width</strong>.</p></div>
+          <button id="referenceButton" class="button secondary full-width">Mark reference corners</button><p class="help-text">Use the actual paper size. Keep the reference flat and close to the points you want to measure.</p>
+        </section>
+        <section class="panel results-panel"><div class="panel-heading"><h2>Measurements</h2><label class="output-unit" for="outputUnit"><span class="sr-only">Display unit</span><select id="outputUnit"><option value="mm">mm</option><option value="cm" selected>cm</option><option value="m">m</option><option value="in">in</option><option value="ft">ft</option></select></label></div>
+          <div id="measurements" aria-live="polite"></div><button id="measureButton" class="button primary full-width">Measure two points</button><button id="areaButton" class="button secondary full-width">Outline an area</button><button id="finishArea" class="button secondary full-width" hidden>Finish area</button><button id="exportButton" class="button secondary full-width export-button">Save annotated image</button><p class="help-text">Estimates only. Practical accuracy has not yet been validated on physical objects.</p>
+        </section>
+      </aside>
+    </div>
+    <section class="bounds"><div><h2>Measure one surface at a time.</h2><p>The reference and both measurement points must lie on the same flat surface. A sheet on a table does not set the scale for the top of a tall box.</p></div><div><h3>What this version measures</h3><p>Widths, heights, diagonals, and gaps along that surface. It corrects perspective using the four reference corners.</p><h3>For distance from the phone</h3><p>That needs a calibrated camera or a live depth scan. This prototype does not infer camera distance from an ordinary photo.</p></div></section>
+    <footer>No account data, photo uploads, or AI model are used by the measurement app. Photos and measurements clear when you leave or reload.</footer>
+  </main>
+</body>
+</html>

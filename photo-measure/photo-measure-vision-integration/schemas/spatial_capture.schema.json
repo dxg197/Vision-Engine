@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:diamond:spatial-capture:1",
+  "title": "Diamond native spatial camera capture",
+  "description": "Sampled RGB images and host-asserted AR poses. Structural validation does not authenticate camera provenance or establish measurement accuracy.",
+  "type": "object",
+  "required": ["schema_version", "session_id", "pose_source", "units", "coordinate_convention", "raster_orientation", "accuracy_validated", "frames"],
+  "properties": {
+    "schema_version": {"const": "diamond-spatial-capture/1"},
+    "session_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
+    "pose_source": {"enum": ["arkit", "arcore"]},
+    "units": {"const": "m"},
+    "coordinate_convention": {"const": "opencv_camera_to_world"},
+    "raster_orientation": {"const": "native_camera_pixels"},
+    "accuracy_validated": {"const": false},
+    "distortion_assumption": {"type": "string", "maxLength": 256},
+    "color_conversion": {"type": "string", "maxLength": 256},
+    "capture_limits": {
+      "type": "object",
+      "properties": {
+        "max_frames": {"type": "integer", "minimum": 3, "maximum": 30},
+        "max_duration_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 15},
+        "max_side": {"type": "integer", "minimum": 1, "maximum": 1600},
+        "max_total_pixels": {"type": "integer", "minimum": 1, "maximum": 50000000},
+        "sample_interval_s": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "frames": {"type": "array", "minItems": 3, "maxItems": 30, "items": {"$ref": "#/$defs/frame"}}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "row4": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+    "frame": {
+      "type": "object",
+      "required": ["file", "frame_index", "timestamp_s", "sha256", "intrinsics", "world_from_camera", "tracking_state", "orientation_normalized"],
+      "properties": {
+        "file": {"type": "string", "pattern": "^frame_[0-9]{4}\\.(jpg|png)$"},
+        "frame_index": {"type": "integer", "minimum": 0, "maximum": 1000000},
+        "timestamp_s": {"type": "number", "minimum": 0},
+        "camera_timestamp_s": {"type": "number", "minimum": 0},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "intrinsics": {"$ref": "#/$defs/intrinsics"},
+        "world_from_camera": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/row4"}},
+        "tracking_state": {"const": "normal"},
+        "orientation_normalized": {"const": true},
+        "source_width": {"type": "integer", "minimum": 1},
+        "source_height": {"type": "integer", "minimum": 1},
+        "crop_left": {"type": "integer", "minimum": 0},
+        "crop_top": {"type": "integer", "minimum": 0},
+        "display_rotation_degrees": {"enum": [0, 90, 180, 270]}
+      },
+      "additionalProperties": false
+    },
+    "intrinsics": {
+      "type": "object",
+      "required": ["fx", "fy", "cx", "cy", "width", "height", "distortion"],
+      "properties": {
+        "fx": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+        "fy": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+        "cx": {"type": "number", "minimum": -100000, "maximum": 100000},
+        "cy": {"type": "number", "minimum": -100000, "maximum": 100000},
+        "width": {"type": "integer", "minimum": 1, "maximum": 1600},
+        "height": {"type": "integer", "minimum": 1, "maximum": 1600},
+        "distortion": {
+          "type": "array", "items": {"type": "number"},
+          "oneOf": [{"maxItems": 0}, {"minItems": 4, "maxItems": 4}, {"minItems": 5, "maxItems": 5}, {"minItems": 8, "maxItems": 8}]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

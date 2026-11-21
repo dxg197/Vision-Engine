@@ -1,0 +1,34 @@
+{
+  "calibration": {
+    "corners_px": [
+      [
+        0,
+        0
+      ],
+      [
+        800,
+        0
+      ],
+      [
+        800,
+        480
+      ],
+      [
+        0,
+        480
+      ]
+    ],
+    "width_m": 0.8,
+    "height_m": 0.48,
+    "image_width": 800,
+    "image_height": 480,
+    "coplanar_asserted": true
+  },
+  "options": {
+    "family": "default",
+    "background_threshold": 45,
+    "min_area_px": 100
+  },
+  "comparable_pose": true,
+  "synthetic": true
+}

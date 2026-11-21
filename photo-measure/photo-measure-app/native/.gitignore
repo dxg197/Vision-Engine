@@ -1,0 +1,9 @@
+ios/PhotoMeasure.xcodeproj/
+ios/DerivedData/
+ios/*.xcworkspace/
+android/.gradle/
+android/local.properties
+android/**/build/
+*.jks
+*.keystore
+*.mobileprovision

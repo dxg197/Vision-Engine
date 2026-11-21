@@ -1,0 +1,233 @@
+{
+  "provenance": {
+    "implementation": "Photo Measure 0.2.0 web/core/planar.js",
+    "source_sha256": "1ed0ba575445458488e9bdce87b0690791bfc83e1cbe2948805e64a3a3a62ce4",
+    "method": "Golden coordinates evaluated by the existing dependency-free JavaScript geometry implementation; tests require only this self-contained JSON."
+  },
+  "cases": [
+    {
+      "name": "axis_aligned",
+      "calibration": {
+        "corners_px": [
+          [
+            20,
+            10
+          ],
+          [
+            180,
+            10
+          ],
+          [
+            180,
+            90
+          ],
+          [
+            20,
+            90
+          ]
+        ],
+        "width_m": 0.16,
+        "height_m": 0.08,
+        "image_width": 200,
+        "image_height": 100,
+        "coplanar_asserted": true
+      },
+      "points_px": [
+        [
+          20,
+          10
+        ],
+        [
+          100,
+          50
+        ],
+        [
+          170,
+          80
+        ]
+      ],
+      "expected_m": [
+        [
+          -1.3877787807814457e-17,
+          -6.938893903907228e-18
+        ],
+        [
+          0.08,
+          0.04
+        ],
+        [
+          0.15000000000000002,
+          0.07
+        ]
+      ]
+    },
+    {
+      "name": "perspective",
+      "calibration": {
+        "corners_px": [
+          [
+            20,
+            10
+          ],
+          [
+            180,
+            15
+          ],
+          [
+            160,
+            90
+          ],
+          [
+            30,
+            80
+          ]
+        ],
+        "width_m": 0.2,
+        "height_m": 0.1,
+        "image_width": 200,
+        "image_height": 100,
+        "coplanar_asserted": true
+      },
+      "points_px": [
+        [
+          50,
+          30
+        ],
+        [
+          100,
+          50
+        ],
+        [
+          140,
+          70
+        ]
+      ],
+      "expected_m": [
+        [
+          0.03886817811866534,
+          0.02320425161716755
+        ],
+        [
+          0.10813526797010818,
+          0.04640261022239226
+        ],
+        [
+          0.16624639520741832,
+          0.07133904435156221
+        ]
+      ]
+    },
+    {
+      "name": "wide_scene",
+      "calibration": {
+        "corners_px": [
+          [
+            100,
+            100
+          ],
+          [
+            700,
+            80
+          ],
+          [
+            650,
+            420
+          ],
+          [
+            150,
+            400
+          ]
+        ],
+        "width_m": 0.6,
+        "height_m": 0.32,
+        "image_width": 800,
+        "image_height": 480,
+        "coplanar_asserted": true
+      },
+      "points_px": [
+        [
+          200,
+          150
+        ],
+        [
+          400,
+          250
+        ],
+        [
+          600,
+          350
+        ]
+      ],
+      "expected_m": [
+        [
+          0.1051919523168825,
+          0.04791690496104099
+        ],
+        [
+          0.3190637357429981,
+          0.1453395090154462
+        ],
+        [
+          0.537715958723987,
+          0.2449396928445173
+        ]
+      ]
+    },
+    {
+      "name": "small_physical_reference",
+      "calibration": {
+        "corners_px": [
+          [
+            80,
+            40
+          ],
+          [
+            720,
+            70
+          ],
+          [
+            700,
+            440
+          ],
+          [
+            100,
+            420
+          ]
+        ],
+        "width_m": 0.01,
+        "height_m": 0.006,
+        "image_width": 800,
+        "image_height": 480,
+        "coplanar_asserted": true
+      },
+      "points_px": [
+        [
+          160,
+          110
+        ],
+        [
+          400,
+          240
+        ],
+        [
+          650,
+          370
+        ]
+      ],
+      "expected_m": [
+        [
+          0.0011843861177206192,
+          0.0009961023404705177
+        ],
+        [
+          0.004943945480797192,
+          0.0028632604014847437
+        ],
+        [
+          0.00909833868361869,
+          0.004837390344932146
+        ]
+      ]
+    }
+  ]
+}

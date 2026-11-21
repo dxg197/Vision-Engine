@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photo-measure-vision"
+version = "0.2.1"
+description = "Local calibrated 3D scanning, multi-object photo measurement, and Vision Engine integration"
+requires-python = ">=3.10"
+license = {file = "LICENSE-DRAFT.txt"}
+dependencies = ["numpy>=1.26,<3", "Pillow>=10.4,<14", "scipy>=1.11,<2"]
+
+[project.optional-dependencies]
+spatial = ["opencv-contrib-python-headless>=4.10,<4.14"]
+
+[project.scripts]
+photo-measure-vision = "photo_measure_vision.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["photo_measure_vision*"]
+
+[tool.setuptools.data-files]
+"share/photo-measure-vision/ui" = ["ui/index.html", "ui/app.js", "ui/style.css", "ui/spatial.html", "ui/spatial.js", "ui/spatial.css"]
+"share/photo-measure-vision/examples" = ["examples/batch_scene.png", "examples/known_good_scene.png", "examples/batch_video.mp4", "examples/image_config.json"]
+"share/photo-measure-vision/examples/spatial" = ["examples/spatial/scene.mp4", "examples/spatial/config.json", "examples/spatial/marker.svg"]

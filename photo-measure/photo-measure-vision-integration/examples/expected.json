@@ -1,0 +1,188 @@
+{
+  "validation_status": "synthetic",
+  "description": "Programmatically constructed flat silhouettes with known pixel-cell dimensions. These are software fixtures, not evidence of physical accuracy or defect detection performance.",
+  "working_size": [
+    800,
+    480
+  ],
+  "meters_per_pixel": 0.001,
+  "calibration_basis": "The entire synthetic raster is declared as a known .8 m by .48 m plane; this is not automatic scale recovery.",
+  "scenes": {
+    "known_good_scene.png": {
+      "object_count": 6,
+      "expected_status_counts": {
+        "peer-consistent": 6
+      },
+      "widths_px": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "heights_px": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "widths_m": [
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1
+      ],
+      "heights_m": [
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "area_m2": [
+        0.006,
+        0.006,
+        0.006,
+        0.006,
+        0.006,
+        0.006
+      ],
+      "object_ids": [
+        "item-001",
+        "item-002",
+        "item-003",
+        "item-004",
+        "item-005",
+        "item-006"
+      ]
+    },
+    "batch_scene.png": {
+      "object_count": 6,
+      "expected_status_counts": {
+        "peer-consistent": 5,
+        "different": 1
+      },
+      "widths_px": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        80
+      ],
+      "heights_px": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "widths_m": [
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.1,
+        0.08
+      ],
+      "heights_m": [
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "area_m2": [
+        0.006,
+        0.006,
+        0.006,
+        0.006,
+        0.006,
+        0.0048
+      ],
+      "object_ids": [
+        "item-001",
+        "item-002",
+        "item-003",
+        "item-004",
+        "item-005",
+        "item-006"
+      ]
+    },
+    "balanced_scene.png": {
+      "object_count": 6,
+      "expected_status_counts": {
+        "ambiguous": 6
+      },
+      "widths_px": [
+        100,
+        100,
+        100,
+        80,
+        80,
+        80
+      ],
+      "heights_px": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "widths_m": [
+        0.1,
+        0.1,
+        0.1,
+        0.08,
+        0.08,
+        0.08
+      ],
+      "heights_m": [
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06,
+        0.06
+      ],
+      "area_m2": [
+        0.006,
+        0.006,
+        0.006,
+        0.0048,
+        0.0048,
+        0.0048
+      ],
+      "object_ids": [
+        "item-001",
+        "item-002",
+        "item-003",
+        "item-004",
+        "item-005",
+        "item-006"
+      ]
+    }
+  },
+  "video": {
+    "file": "batch_video.mp4",
+    "duration_s": 3,
+    "sampled_frames": 6,
+    "track_count": 6,
+    "observations_per_track": 6,
+    "expected_status_counts": {
+      "peer-consistent": 5,
+      "different": 1
+    },
+    "metric_calibration_supplied": false,
+    "description": "Six synthetic objects translate together with a fixed camera. Each track is counted once; repeated frames do not increase confidence. Compression may slightly change silhouette pixel dimensions."
+  }
+}

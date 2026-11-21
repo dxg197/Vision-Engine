@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="145mm" height="110mm" viewBox="0 0 145 110">
+<title>Verified size reference marker</title>
+<desc>Measure the outer black square after printing and enter that actual side length in the app.</desc>
+<rect width="145" height="110" fill="white"/>
+<rect x="5.00000000" y="5.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="21.66666667" y="5.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="38.33333333" y="5.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="55.00000000" y="5.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="71.66666667" y="5.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="88.33333333" y="5.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="5.00000000" y="21.66666667" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="38.33333333" y="21.66666667" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="88.33333333" y="21.66666667" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="5.00000000" y="38.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="21.66666667" y="38.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="55.00000000" y="38.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="88.33333333" y="38.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="5.00000000" y="55.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="21.66666667" y="55.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="38.33333333" y="55.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="88.33333333" y="55.00000000" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="5.00000000" y="71.66666667" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="21.66666667" y="71.66666667" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="38.33333333" y="71.66666667" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="71.66666667" y="71.66666667" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="88.33333333" y="71.66666667" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="5.00000000" y="88.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="21.66666667" y="88.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="38.33333333" y="88.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="55.00000000" y="88.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="71.66666667" y="88.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<rect x="88.33333333" y="88.33333333" width="16.66666667" height="16.66666667" fill="black"/>
+<text x="110" y="15" font-family="sans-serif" font-size="3.5">ID 0</text>
+<text x="110" y="25" font-family="sans-serif" font-size="3.5">Black edge</text>
+<text x="110" y="32" font-family="sans-serif" font-size="3.5">100 mm</text>
+<text x="110" y="50" font-family="sans-serif" font-size="3.5">Print at 100%</text>
+<text x="110" y="65" font-family="sans-serif" font-size="3.5">Measure the</text>
+<text x="110" y="72" font-family="sans-serif" font-size="3.5">black square</text>
+<text x="110" y="79" font-family="sans-serif" font-size="3.5">after printing</text>
+<text x="110" y="95" font-family="sans-serif" font-size="3.5">Enter its</text>
+<text x="110" y="102" font-family="sans-serif" font-size="3.5">actual size</text>
+</svg>

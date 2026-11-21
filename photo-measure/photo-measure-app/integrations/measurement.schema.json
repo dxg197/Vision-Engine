@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:diamond:photo-measure:measurement:1.0",
+  "title": "Diamond Photo Measure — consumer measurement record 1.0",
+  "description": "SI quantities from a consumer estimation workflow. This record is neither a signed gg-spatial-result/1 nor an inspection disposition. Validation flags are claims, not proof of accuracy or authorization.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "createdAt", "mode", "method", "source", "units", "values", "assumptions", "warnings", "validationStatus", "context"],
+  "properties": {
+    "schemaVersion": {"const": "1.0"},
+    "id": {"$ref": "#/$defs/identifier"},
+    "createdAt": {"type": "string", "format": "date-time", "maxLength": 40},
+    "mode": {"enum": ["size", "distance", "box", "room"]},
+    "method": {"type": "string", "minLength": 1, "maxLength": 100},
+    "source": {"enum": ["manual", "synthetic", "arkit", "arcore", "vision"]},
+    "units": {"const": "m"},
+    "values": {
+      "type": "object", "minProperties": 1, "additionalProperties": false,
+      "properties": {
+        "lengthM": {"$ref": "#/$defs/quantity"},
+        "widthM": {"$ref": "#/$defs/quantity"},
+        "heightM": {"anyOf": [{"$ref": "#/$defs/quantity"}, {"type": "null"}]},
+        "depthM": {"$ref": "#/$defs/quantity"},
+        "slantRangeM": {"$ref": "#/$defs/quantity"},
+        "horizontalM": {"$ref": "#/$defs/quantity"},
+        "areaM2": {"$ref": "#/$defs/quantity"},
+        "floorAreaM2": {"$ref": "#/$defs/quantity"},
+        "perimeterM": {"$ref": "#/$defs/quantity"},
+        "volumeM3": {"anyOf": [{"$ref": "#/$defs/quantity"}, {"type": "null"}]},
+        "wallLengthsM": {"type": "array", "minItems": 3, "maxItems": 1000, "items": {"$ref": "#/$defs/quantity"}}
+      }
+    },
+    "assumptions": {"$ref": "#/$defs/notes"},
+    "warnings": {"$ref": "#/$defs/notes"},
+    "validationStatus": {"enum": ["unvalidated", "synthetic", "field-validated"]},
+    "context": {
+      "type": "object", "additionalProperties": false,
+      "description": "Scope labels only. The receiving host must independently authorize the active business and workspace.",
+      "properties": {
+        "businessId": {"$ref": "#/$defs/identifier"},
+        "workspaceId": {"$ref": "#/$defs/identifier"},
+        "itemId": {"$ref": "#/$defs/identifier"},
+        "inspectionId": {"$ref": "#/$defs/identifier"},
+        "sessionId": {"$ref": "#/$defs/identifier"},
+        "deviceId": {"$ref": "#/$defs/identifier"}
+      }
+    },
+    "image": {"$ref": "#/$defs/image"},
+    "capture": {"$ref": "#/$defs/capture"},
+    "inputs": {
+      "type": "object", "additionalProperties": false,
+      "description": "Numeric calculation inputs. Values are in meters, degrees, or measurement-raster pixels according to their names. These inputs do not establish physical calibration.",
+      "properties": {
+        "knownLengthM": {"type": "number"}, "fx": {"type": "number"}, "fy": {"type": "number"}, "cx": {"type": "number"}, "cy": {"type": "number"},
+        "imageWidth": {"type": "integer", "minimum": 1, "maximum": 100000}, "imageHeight": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "cameraHeightM": {"type": "number"}, "depressionDeg": {"type": "number"}, "heightUncertaintyM": {"type": "number"}, "angleUncertaintyDeg": {"type": "number"},
+        "referenceWidthM": {"type": "number"}, "referenceHeightM": {"type": "number"}
+      }
+    },
+    "calibration": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "verified"],
+      "properties": {
+        "id": {"$ref": "#/$defs/identifier"},
+        "kind": {"enum": ["planar-reference", "camera-intrinsics", "ground-model", "tracked-ar"]},
+        "verified": {"type": "boolean"},
+        "image": {"$ref": "#/$defs/imageDimensions"}
+      }
+    },
+    "uncertainty": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "intervals"],
+      "properties": {
+        "kind": {"enum": ["bounded-input", "empirical"]},
+        "coverage": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "intervals": {
+          "type": "object", "minProperties": 1, "additionalProperties": false,
+          "properties": {
+            "lengthM": {"$ref": "#/$defs/interval"},
+            "widthM": {"$ref": "#/$defs/interval"},
+            "heightM": {"$ref": "#/$defs/interval"},
+            "depthM": {"$ref": "#/$defs/interval"},
+            "slantRangeM": {"$ref": "#/$defs/interval"},
+            "horizontalM": {"$ref": "#/$defs/interval"},
+            "areaM2": {"$ref": "#/$defs/interval"},
+            "floorAreaM2": {"$ref": "#/$defs/interval"},
+            "perimeterM": {"$ref": "#/$defs/interval"},
+            "volumeM3": {"$ref": "#/$defs/interval"}
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"mode": {"const": "size"}}}, "then": {"properties": {"values": {"anyOf": [{"required": ["lengthM"]}, {"required": ["areaM2"]}]}}}},
+    {"if": {"properties": {"mode": {"const": "distance"}}}, "then": {"properties": {"values": {"anyOf": [{"required": ["slantRangeM"]}, {"required": ["horizontalM"]}, {"required": ["depthM"]}]}}}},
+    {"if": {"properties": {"mode": {"const": "box"}}}, "then": {"properties": {"values": {"required": ["widthM", "heightM", "depthM", "volumeM3"], "properties": {"heightM": {"$ref": "#/$defs/quantity"}, "volumeM3": {"$ref": "#/$defs/quantity"}}}}}},
+    {"if": {"properties": {"mode": {"const": "room"}}}, "then": {"properties": {"values": {"required": ["floorAreaM2", "perimeterM", "wallLengthsM"]}}}},
+    {"if": {"properties": {"source": {"const": "synthetic"}}}, "then": {"properties": {"validationStatus": {"const": "synthetic"}}}}
+  ],
+  "$defs": {
+    "identifier": {"type": "string", "minLength": 1, "maxLength": 128},
+    "quantity": {"type": "number", "minimum": 0},
+    "notes": {"type": "array", "maxItems": 100, "items": {"type": "string", "minLength": 1, "maxLength": 2000}},
+    "point": {"type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": {"x": {"type": "number", "minimum": 0}, "y": {"type": "number", "minimum": 0}}},
+    "imageDimensions": {
+      "type": "object", "additionalProperties": false, "required": ["width", "height", "orientationNormalized"],
+      "properties": {"width": {"type": "integer", "minimum": 1, "maximum": 100000}, "height": {"type": "integer", "minimum": 1, "maximum": 100000}, "orientationNormalized": {"const": true}}
+    },
+    "image": {
+      "type": "object", "additionalProperties": false, "required": ["width", "height", "orientationNormalized"],
+      "description": "Dimensions and points refer to the exact EXIF-normalized measurement raster, after any processing or resizing and before CSS scaling. They need not be the original JPEG dimensions. Original EXIF orientation is provenance only. Points are continuous pixels with top-left origin, x right, y down. Intrinsics must describe this same raster.",
+      "properties": {
+        "width": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "height": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "orientationNormalized": {"const": true},
+        "originalExifOrientation": {"type": "integer", "minimum": 1, "maximum": 8},
+        "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "referenceCorners": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/point"}},
+        "endpoints": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/point"}},
+        "outline": {"type": "array", "minItems": 3, "maxItems": 1000, "items": {"$ref": "#/$defs/point"}}
+      }
+    },
+    "interval": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/quantity"}},
+    "point3": {"type": "object", "additionalProperties": false, "required": ["x", "y", "z"], "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}},
+    "capturePoint": {
+      "type": "object", "additionalProperties": false, "required": ["x", "y", "z"],
+      "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}, "normal": {"$ref": "#/$defs/point3"}, "timestamp": {"type": "string", "format": "date-time"}, "sessionId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"}, "tracking": {"const": "normal"}}
+    },
+    "capture": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "sessionId", "coordinateSystem", "units", "tracking", "timestamp", "points", "cameraPosition", "source"],
+      "properties": {
+        "schemaVersion": {"const": "1.0"}, "sessionId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"},
+        "coordinateSystem": {"const": "right-handed-y-up"}, "units": {"const": "m"}, "tracking": {"const": "normal"},
+        "timestamp": {"type": "string", "format": "date-time"},
+        "points": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {"$ref": "#/$defs/capturePoint"}},
+        "cameraPosition": {"$ref": "#/$defs/point3"}, "normal": {"$ref": "#/$defs/point3"},
+        "source": {"enum": ["arkit", "arcore", "manual", "synthetic"]}
+      }
+    }
+  }
+}

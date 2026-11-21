@@ -1,0 +1,10 @@
+test_prior_json_schema_accepts_actual_output (test_measurement_records.ConsumerMappingTests.test_prior_json_schema_accepts_actual_output) ... ok
+test_prior_record_validator_accepts_actual_output (test_measurement_records.ConsumerMappingTests.test_prior_record_validator_accepts_actual_output) ... ok
+test_real_result_review_and_restart (test_station_adapter.RealInspectionStoreTests.test_real_result_review_and_restart) ... ok
+test_real_retry_invalidates_inflight_result (test_station_adapter.RealInspectionStoreTests.test_real_retry_invalidates_inflight_result) ... ok
+test_real_review_cannot_turn_prototype_result_into_automatic_accept (test_station_adapter.RealInspectionStoreTests.test_real_review_cannot_turn_prototype_result_into_automatic_accept) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.318s
+
+OK

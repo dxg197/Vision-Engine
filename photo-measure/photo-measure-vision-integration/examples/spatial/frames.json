@@ -1,0 +1,354 @@
+[
+  {
+    "file": "frame-000.png",
+    "frame_index": 0,
+    "timestamp_s": 0.0,
+    "orientation_normalized": true,
+    "intrinsics": {
+      "fx": 900.0,
+      "fy": 900.0,
+      "cx": 480.0,
+      "cy": 320.0,
+      "width": 960,
+      "height": 640,
+      "distortion": []
+    },
+    "world_from_camera": [
+      [
+        0.990830168044299,
+        -0.026837733118267097,
+        0.13242097331759406,
+        -0.18
+      ],
+      [
+        -0.0,
+        -0.9800742538744948,
+        -0.1986314599763911,
+        0.45
+      ],
+      [
+        0.1351132047333135,
+        0.19681004286729203,
+        -0.9710871376623564,
+        1.5
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "world_id": "synthetic-marker-world",
+    "pose_units": "m",
+    "tracking_state": "normal"
+  },
+  {
+    "file": "frame-001.png",
+    "frame_index": 1,
+    "timestamp_s": 0.5,
+    "orientation_normalized": true,
+    "intrinsics": {
+      "fx": 900.0,
+      "fy": 900.0,
+      "cx": 480.0,
+      "cy": 320.0,
+      "width": 960,
+      "height": 640,
+      "distortion": []
+    },
+    "world_from_camera": [
+      [
+        0.9952898554333175,
+        -0.01933932107546053,
+        0.09499523320601976,
+        -0.12857142857142856
+      ],
+      [
+        -0.0,
+        -0.9798998642700539,
+        -0.1994899897326415,
+        0.45
+      ],
+      [
+        0.0969438170876608,
+        0.19855036304139476,
+        -0.9752843942484696,
+        1.5
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "world_id": "synthetic-marker-world",
+    "pose_units": "m",
+    "tracking_state": "normal"
+  },
+  {
+    "file": "frame-002.png",
+    "frame_index": 2,
+    "timestamp_s": 1.0,
+    "orientation_normalized": true,
+    "intrinsics": {
+      "fx": 900.0,
+      "fy": 900.0,
+      "cx": 480.0,
+      "cy": 320.0,
+      "width": 960,
+      "height": 640,
+      "distortion": []
+    },
+    "world_from_camera": [
+      [
+        0.9982966541095152,
+        -0.011672402750053696,
+        0.057162447531466404,
+        -0.07714285714285714
+      ],
+      [
+        -0.0,
+        -0.9797818985644721,
+        -0.20006856636013243,
+        0.45
+      ],
+      [
+        0.05834201225315348,
+        0.1997277803898077,
+        -0.9781129910939808,
+        1.5
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "world_id": "synthetic-marker-world",
+    "pose_units": "m",
+    "tracking_state": "normal"
+  },
+  {
+    "file": "frame-003.png",
+    "frame_index": 3,
+    "timestamp_s": 1.5,
+    "orientation_normalized": true,
+    "intrinsics": {
+      "fx": 900.0,
+      "fy": 900.0,
+      "cx": 480.0,
+      "cy": 320.0,
+      "width": 960,
+      "height": 640,
+      "distortion": []
+    },
+    "world_from_camera": [
+      [
+        0.999810308668241,
+        -0.0039023716044806495,
+        0.01908188084485088,
+        -0.025714285714285717
+      ],
+      [
+        -0.0,
+        -0.9797223948815175,
+        -0.20035974887093422,
+        0.45
+      ],
+      [
+        0.019476824194835866,
+        0.20032174236334,
+        -0.9795365500356784,
+        1.5
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "world_id": "synthetic-marker-world",
+    "pose_units": "m",
+    "tracking_state": "normal"
+  },
+  {
+    "file": "frame-004.png",
+    "frame_index": 4,
+    "timestamp_s": 2.0,
+    "orientation_normalized": true,
+    "intrinsics": {
+      "fx": 900.0,
+      "fy": 900.0,
+      "cx": 480.0,
+      "cy": 320.0,
+      "width": 960,
+      "height": 640,
+      "distortion": []
+    },
+    "world_from_camera": [
+      [
+        0.999810308668241,
+        0.0039023716044806495,
+        -0.01908188084485088,
+        0.025714285714285717
+      ],
+      [
+        0.0,
+        -0.9797223948815175,
+        -0.20035974887093422,
+        0.45
+      ],
+      [
+        -0.019476824194835866,
+        0.20032174236334,
+        -0.9795365500356784,
+        1.5
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "world_id": "synthetic-marker-world",
+    "pose_units": "m",
+    "tracking_state": "normal"
+  },
+  {
+    "file": "frame-005.png",
+    "frame_index": 5,
+    "timestamp_s": 2.5,
+    "orientation_normalized": true,
+    "intrinsics": {
+      "fx": 900.0,
+      "fy": 900.0,
+      "cx": 480.0,
+      "cy": 320.0,
+      "width": 960,
+      "height": 640,
+      "distortion": []
+    },
+    "world_from_camera": [
+      [
+        0.9982966541095152,
+        0.011672402750053695,
+        -0.05716244753146639,
+        0.07714285714285712
+      ],
+      [
+        0.0,
+        -0.9797818985644721,
+        -0.20006856636013243,
+        0.45
+      ],
+      [
+        -0.05834201225315347,
+        0.1997277803898077,
+        -0.9781129910939808,
+        1.5
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "world_id": "synthetic-marker-world",
+    "pose_units": "m",
+    "tracking_state": "normal"
+  },
+  {
+    "file": "frame-006.png",
+    "frame_index": 6,
+    "timestamp_s": 3.0,
+    "orientation_normalized": true,
+    "intrinsics": {
+      "fx": 900.0,
+      "fy": 900.0,
+      "cx": 480.0,
+      "cy": 320.0,
+      "width": 960,
+      "height": 640,
+      "distortion": []
+    },
+    "world_from_camera": [
+      [
+        0.9952898554333175,
+        0.01933932107546053,
+        -0.09499523320601976,
+        0.12857142857142856
+      ],
+      [
+        0.0,
+        -0.9798998642700539,
+        -0.1994899897326415,
+        0.45
+      ],
+      [
+        -0.0969438170876608,
+        0.19855036304139476,
+        -0.9752843942484696,
+        1.5
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "world_id": "synthetic-marker-world",
+    "pose_units": "m",
+    "tracking_state": "normal"
+  },
+  {
+    "file": "frame-007.png",
+    "frame_index": 7,
+    "timestamp_s": 3.5,
+    "orientation_normalized": true,
+    "intrinsics": {
+      "fx": 900.0,
+      "fy": 900.0,
+      "cx": 480.0,
+      "cy": 320.0,
+      "width": 960,
+      "height": 640,
+      "distortion": []
+    },
+    "world_from_camera": [
+      [
+        0.990830168044299,
+        0.026837733118267097,
+        -0.13242097331759406,
+        0.18
+      ],
+      [
+        0.0,
+        -0.9800742538744948,
+        -0.1986314599763911,
+        0.45
+      ],
+      [
+        -0.1351132047333135,
+        0.19681004286729203,
+        -0.9710871376623564,
+        1.5
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "world_id": "synthetic-marker-world",
+    "pose_units": "m",
+    "tracking_state": "normal"
+  }
+]
