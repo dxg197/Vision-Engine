@@ -51,7 +51,7 @@
    "realistic": false,
    "reference": "us_letter",
    "intrinsics": null,
-   "js_ms": 196
+   "js_ms": 248
   },
   {
    "name": "landscape_bluegrey_1024",
@@ -102,7 +102,7 @@
    "realistic": false,
    "reference": "us_letter",
    "intrinsics": null,
-   "js_ms": 626
+   "js_ms": 140
   },
   {
    "name": "strong_perspective_wood_1024",
@@ -153,7 +153,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 273
+   "js_ms": 190
   },
   {
    "name": "small_sheet_1024",
@@ -204,7 +204,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 1261
+   "js_ms": 103
   },
   {
    "name": "offwhite_shadow_1024",
@@ -255,7 +255,7 @@
    "realistic": false,
    "reference": "us_letter",
    "intrinsics": null,
-   "js_ms": 181
+   "js_ms": 125
   },
   {
    "name": "a4_blur1_1024",
@@ -306,7 +306,7 @@
    "realistic": false,
    "reference": "a4",
    "intrinsics": null,
-   "js_ms": 233
+   "js_ms": 204
   },
   {
    "name": "portrait_beige_1024_realistic",
@@ -357,7 +357,7 @@
    "realistic": true,
    "reference": "us_letter",
    "intrinsics": null,
-   "js_ms": 147
+   "js_ms": 142
   },
   {
    "name": "portrait_beige_1024_norefine",
@@ -410,7 +410,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 147
+   "js_ms": 126
   },
   {
    "name": "portrait_beige_1024_maxside400",
@@ -463,7 +463,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 203
+   "js_ms": 181
   },
   {
    "name": "rotated30_portrait_768x1024",
@@ -514,7 +514,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 421
+   "js_ms": 268
   },
   {
    "name": "blur2_text_rot95_1024",
@@ -565,7 +565,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 271
+   "js_ms": 175
   },
   {
    "name": "camera_letter_1024",
@@ -623,7 +623,7 @@
     "width": 1024,
     "height": 768
    },
-   "js_ms": 236
+   "js_ms": 209
   },
   {
    "name": "camera_a4_1024",
@@ -681,7 +681,7 @@
     "width": 1024,
     "height": 768
    },
-   "js_ms": 153
+   "js_ms": 270
   },
   {
    "name": "camera_legal_1024",
@@ -739,7 +739,7 @@
     "width": 1024,
     "height": 768
    },
-   "js_ms": 155
+   "js_ms": 172
   },
   {
    "name": "camera_square_1024",
@@ -797,7 +797,7 @@
     "width": 1024,
     "height": 768
    },
-   "js_ms": 156
+   "js_ms": 184
   },
   {
    "name": "neg_plain_wall_1024",
@@ -810,7 +810,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 229
+   "js_ms": 263
   },
   {
    "name": "neg_white_blob_1024",
@@ -823,7 +823,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 121
+   "js_ms": 502
   },
   {
    "name": "neg_white_ellipse_1024",
@@ -836,7 +836,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 263
+   "js_ms": 383
   },
   {
    "name": "neg_bright_window_1024",
@@ -849,7 +849,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 165
+   "js_ms": 147
   },
   {
    "name": "portrait_beige_2000",
@@ -900,7 +900,7 @@
    "realistic": false,
    "reference": "us_letter",
    "intrinsics": null,
-   "js_ms": 240
+   "js_ms": 325
   },
   {
    "name": "strong_perspective_wood_2000",
@@ -951,7 +951,7 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 143
+   "js_ms": 230
   },
   {
    "name": "neg_bright_window_2000",
@@ -964,7 +964,413 @@
    "realistic": false,
    "reference": null,
    "intrinsics": null,
-   "js_ms": 136
+   "js_ms": 315
+  },
+  {
+   "name": "framed_sign_auto_768x1024",
+   "file": "tap_scene_768x1024.png",
+   "width": 768,
+   "height": 1024,
+   "options": {},
+   "expected": null,
+   "truth": null,
+   "realistic": true,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 400
+  },
+  {
+   "name": "framed_sign_auto_noframecheck_768x1024",
+   "file": "tap_scene_768x1024.png",
+   "width": 768,
+   "height": 1024,
+   "options": {
+    "rejectFramed": false
+   },
+   "expected": {
+    "corners": [
+     [
+      84.00000000000007,
+      453.00000000000045
+     ],
+     [
+      84.00000000000007,
+      366.0000000000001
+     ],
+     [
+      207.0000000000002,
+      366.0000000000001
+     ],
+     [
+      207.0000000000002,
+      453.00000000000045
+     ]
+    ],
+    "score": 0.853,
+    "aspect": 1.4138
+   },
+   "truth": [
+    [
+     84.48,
+     366.08
+    ],
+    [
+     207.36,
+     366.08
+    ],
+    [
+     207.36,
+     453.12
+    ],
+    [
+     84.48,
+     453.12
+    ]
+   ],
+   "realistic": true,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 316
+  },
+  {
+   "name": "tap_sheet_768x1024",
+   "file": "tap_scene_768x1024.png",
+   "width": 768,
+   "height": 1024,
+   "options": {},
+   "tap": [
+    583.6800000000001,
+    547.84
+   ],
+   "expected": {
+    "corners": [
+     [
+      512.0576272425483,
+      460.7414546385661
+     ],
+     [
+      650.1960771038194,
+      455.6296589360261
+     ],
+     [
+      657.9461096526702,
+      634.8980607657375
+     ],
+     [
+      518.0581532753962,
+      639.9778711261224
+     ]
+    ],
+    "score": 0.881,
+    "aspect": 1.2896,
+    "method": "tap"
+   },
+   "truth": [
+    [
+     512,
+     460.8
+    ],
+    [
+     650.24,
+     455.68
+    ],
+    [
+     657.92,
+     634.88
+    ],
+    [
+     518.144,
+     640
+    ]
+   ],
+   "realistic": true,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 653
+  },
+  {
+   "name": "tap_sheet_second_point_768x1024",
+   "file": "tap_scene_768x1024.png",
+   "width": 768,
+   "height": 1024,
+   "options": {},
+   "tap": [
+    542.72,
+    491.52
+   ],
+   "expected": {
+    "corners": [
+     [
+      512.0539683085981,
+      460.7544779527852
+     ],
+     [
+      650.1976253633411,
+      455.6035044800184
+     ],
+     [
+      657.9322075787015,
+      634.9131674040267
+     ],
+     [
+      518.0474418213677,
+      639.9644566994738
+     ]
+    ],
+    "score": 0.881,
+    "aspect": 1.2896,
+    "method": "tap"
+   },
+   "truth": [
+    [
+     512,
+     460.8
+    ],
+    [
+     650.24,
+     455.68
+    ],
+    [
+     657.92,
+     634.88
+    ],
+    [
+     518.144,
+     640
+    ]
+   ],
+   "realistic": true,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 320
+  },
+  {
+   "name": "tap_bare_wall_768x1024",
+   "file": "tap_scene_768x1024.png",
+   "width": 768,
+   "height": 1024,
+   "options": {},
+   "tap": [
+    358.40000000000003,
+    768
+   ],
+   "expected": null,
+   "truth": null,
+   "realistic": true,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 954
+  },
+  {
+   "name": "tap_sign_768x1024",
+   "file": "tap_scene_768x1024.png",
+   "width": 768,
+   "height": 1024,
+   "options": {},
+   "tap": [
+    145.92000000000002,
+    409.6
+   ],
+   "expected": {
+    "corners": [
+     [
+      84.00000000000007,
+      453.0000000000007
+     ],
+     [
+      84.00000000000007,
+      365.9999999999999
+     ],
+     [
+      207.0000000000003,
+      365.9999999999999
+     ],
+     [
+      207.0000000000003,
+      453.0000000000007
+     ]
+    ],
+    "score": 0.853,
+    "aspect": 1.4138,
+    "method": "tap"
+   },
+   "truth": [
+    [
+     84.48,
+     366.08
+    ],
+    [
+     207.36,
+     366.08
+    ],
+    [
+     207.36,
+     453.12
+    ],
+    [
+     84.48,
+     453.12
+    ]
+   ],
+   "realistic": true,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 364
+  },
+  {
+   "name": "tap_image_corner_768x1024",
+   "file": "tap_scene_768x1024.png",
+   "width": 768,
+   "height": 1024,
+   "options": {},
+   "tap": [
+    768,
+    1024
+   ],
+   "expected": null,
+   "truth": null,
+   "realistic": true,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 302
+  },
+  {
+   "name": "framed_sign_auto_1500x2000",
+   "file": "tap_scene_1500x2000_smooth.png",
+   "width": 1500,
+   "height": 2000,
+   "options": {},
+   "expected": null,
+   "truth": null,
+   "realistic": false,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 205
+  },
+  {
+   "name": "tap_sheet_1500x2000",
+   "file": "tap_scene_1500x2000_smooth.png",
+   "width": 1500,
+   "height": 2000,
+   "options": {},
+   "tap": [
+    1140,
+    1070
+   ],
+   "expected": {
+    "corners": [
+     [
+      999.9837066482947,
+      899.9169526890431
+     ],
+     [
+      1269.995353123154,
+      890.0681317894179
+     ],
+     [
+      1285.0096745982717,
+      1240.0902505994434
+     ],
+     [
+      1012.0230792769355,
+      1249.92310522016
+     ]
+    ],
+    "score": 0.913,
+    "aspect": 1.2893,
+    "method": "tap"
+   },
+   "truth": [
+    [
+     1000,
+     900
+    ],
+    [
+     1270,
+     890
+    ],
+    [
+     1285,
+     1240
+    ],
+    [
+     1012,
+     1250
+    ]
+   ],
+   "realistic": false,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 482
+  },
+  {
+   "name": "tap_dark_screen_1024",
+   "file": "tap_dark_screen_1024.png",
+   "width": 1024,
+   "height": 768,
+   "options": {},
+   "tap": [
+    530,
+    340
+   ],
+   "expected": {
+    "corners": [
+     [
+      286.0450408170206,
+      485.9282820252365
+     ],
+     [
+      291.9488019325835,
+      207.99719254476935
+     ],
+     [
+      768.061286422107,
+      195.99640485032177
+     ],
+     [
+      775.9373648156369,
+      478.07069317488293
+     ]
+    ],
+    "score": 0.873,
+    "aspect": 1.7248,
+    "method": "tap"
+   },
+   "truth": [
+    [
+     292,
+     208
+    ],
+    [
+     768,
+     196
+    ],
+    [
+     776,
+     478
+    ],
+    [
+     286,
+     486
+    ]
+   ],
+   "realistic": false,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 378
+  },
+  {
+   "name": "dark_screen_auto_1024",
+   "file": "tap_dark_screen_1024.png",
+   "width": 1024,
+   "height": 768,
+   "options": {},
+   "expected": null,
+   "truth": null,
+   "realistic": false,
+   "reference": null,
+   "intrinsics": null,
+   "js_ms": 214
   }
  ]
 }

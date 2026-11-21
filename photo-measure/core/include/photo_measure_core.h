@@ -42,7 +42,8 @@ char *pm_reconstruct(const char *request_json, const uint8_t *const *frames,
 char *pm_quick(const char *call_json);
 
 /*
- * No-tap 2D calibration from one photo with a sheet of paper in it.
+ * 2D calibration from one photo with a sheet of paper in it, found
+ * automatically or, with "tap", outlined at the point the user tapped.
  * rgb: length bytes of tightly packed RGB8 rows; length must equal
  * width * height * 3. Each side 16..4096 px (at most 1024 px on the longest
  * side with "profile": "diamond-mobile"); larger images are rejected with an
@@ -53,7 +54,13 @@ char *pm_quick(const char *call_json);
  *                 the image when only the raster size differs)
  *   "references": allowed names, default ["us_letter", "a4", "us_legal"]
  *                 ("id1_card" and "us_banknote" are reserved and rejected)
- *   "detector":   detector options with the web app's names (maxSide, ...)
+ *   "detector":   detector options with the web app's names (maxSide, ...,
+ *                 rejectFramed)
+ *   "tap":        {"x", "y"}: outline the rectangle at this point instead of
+ *                 searching the whole photo (image coordinates, pixel i covers
+ *                 [i, i+1]; a tap outside 0..width x 0..height is an error).
+ *                 With a tap, "detector" may only set minAreaFraction,
+ *                 maxAreaFraction, minAspect, maxAspect and refine.
  * Result "ok" is
  *   {"reference", "reference_size_m": [w, h], "corners": [[x, y] x 4],
  *    "score", "aspect", "reference_score", "method": "intrinsics" |
@@ -66,6 +73,14 @@ char *pm_quick(const char *call_json);
  * no sheet is found or its size is ambiguous the result is
  *   {"ok": null, "reason", "detection": null | {"corners", "score",
  *    "aspect"}, "alternatives", "measured_aspect"}.
+ * With a tap, an outline whose shape matches no allowed paper size (a screen)
+ * is still returned, as "ok" with the members above plus "reason", and
+ * "reference", "reference_size_m", "reference_score", "method" and
+ * "calibration" null; the corners can be used with another known length. A
+ * tap that outlines nothing gives {"ok": null, "reason": "nothing outlined at
+ * the tap", ...}. Caution: without intrinsics a 16:9 outline is within the
+ * image-aspect tolerance of US legal (1.647) and is matched as legal paper;
+ * pass intrinsics or restrict "references" when the target may be a screen.
  */
 char *pm_detect_reference(const uint8_t *rgb, size_t length, uint32_t width,
                           uint32_t height, const char *options_json);

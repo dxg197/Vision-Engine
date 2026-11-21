@@ -171,7 +171,8 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
         liveValue = nil
         let cam = SIMD3<Float>(camera.columns.3.x, camera.columns.3.y, camera.columns.3.z)
         let horizontalTo = { (p: SIMD3<Float>) -> Float in simd_length(SIMD2<Float>(p.x - cam.x, p.z - cam.z)) }
-        guard let floorY else { return }
+        // Height measures up from a floor base; distance can use a wall before the floor is found.
+        if heightMode && floorY == nil { return }
         if heightMode, let base = marked {
             // Closest approach between the vertical line through the base and the cross ray.
             let (o, r) = centreRay(), up = SIMD3<Float>(0, 1, 0), w = base - o
@@ -189,8 +190,8 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
     /// The point under the cross: the floor-plane intersection, unless ARKit finds a
     /// wall or object in front of it along the same line (the floor point would then
     /// lie hidden behind that surface). Returns the point and "floor", "wall" or "surface".
-    private func aimedPoint(floorY: Float, camera cam: SIMD3<Float>) -> (SIMD3<Float>, String)? {
-        let floor = floorHit(floorY)
+    private func aimedPoint(floorY: Float?, camera cam: SIMD3<Float>) -> (SIMD3<Float>, String)? {
+        let floor = floorY.flatMap { floorHit($0) }
         let centre = CGPoint(x: sceneView.bounds.midX, y: sceneView.bounds.midY)
         var surface: (SIMD3<Float>, String)?
         if let query = sceneView.raycastQuery(from: centre, allowing: .estimatedPlane, alignment: .any),
@@ -200,7 +201,7 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
             let normalUp = abs(t.columns.1.y)
             // Horizontal hits at floor height are the floor itself; keep the plane intersection for those.
             let horizontal = normalUp > 0.9
-            let isFloor = horizontal && p.y - floorY < 0.10
+            let isFloor = horizontal && floorY.map { p.y - $0 < 0.10 } == true
             if !isFloor { surface = (p, normalUp < 0.3 ? "wall" : "surface") }
         }
         switch (floor, surface) {
@@ -211,9 +212,17 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
         }
     }
 
+    /// What the cross is on in aim mode: a wall or object nearer than the floor point.
+    private func aimSurface() -> (kind: String, horizontalM: Double, slantM: Double)? {
+        guard let cam4 = sceneView.session.currentFrame?.camera.transform.columns.3 else { return nil }
+        let cam = SIMD3<Float>(cam4.x, cam4.y, cam4.z)
+        guard let (hit, kind) = aimedPoint(floorY: currentFloorY(), camera: cam), kind != "floor" else { return nil }
+        return (kind, Double(simd_length(SIMD2<Float>(hit.x - cam.x, hit.z - cam.z))), Double(simd_length(hit - cam)))
+    }
+
     private func liveText() -> String {
-        guard floorHeightM != nil else { return "Finding the floor…" }
         guard let v = liveValue else {
+            if floorHeightM == nil { return heightMode ? "Finding the floor…" : "Finding the floor… (or aim at a wall)" }
             return heightMode && marked != nil ? "Aim the cross at the top of the object." : "Aim at the floor or a wall; move a little so the phone can find it."
         }
         let f = { (k: String) in self.feetInches(Float(v[k] as? Double ?? 0)) }
@@ -227,9 +236,10 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
     }
 
     @objc private func markTapped() {
-        guard let floorY = currentFloorY(), let cam = sceneView.session.currentFrame?.camera.transform.columns.3 else { hint.text = "Put the cross on the floor first."; return }
+        let floorY = currentFloorY()
+        guard let cam = sceneView.session.currentFrame?.camera.transform.columns.3, floorY != nil || !heightMode else { hint.text = "Point at the floor for a moment so the phone can find it."; return }
         // Height needs a base on the floor; distance starts wherever the readout points.
-        let aimed = heightMode ? floorHit(floorY).map { ($0, "floor") } : aimedPoint(floorY: floorY, camera: SIMD3<Float>(cam.x, cam.y, cam.z))
+        let aimed = heightMode ? floorY.flatMap { floorHit($0) }.map { ($0, "floor") } : aimedPoint(floorY: floorY, camera: SIMD3<Float>(cam.x, cam.y, cam.z))
         guard let pair = aimed, !heightMode || pair.1 == "floor" else { hint.text = heightMode ? "Put the cross where the object meets the floor." : "Aim at the floor or a wall first."; return }
         let hit = pair.0
         marked = hit
@@ -259,6 +269,9 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
             lines.append(tilt >= 0 ? String(format: "Tilt  %.1f° down", tilt) : String(format: "Tilt  %.1f° up", -tilt))
         } else { lines.append("Tilt  —") }
         lines.append(floorHeightM.map { "Phone height  \(feetInches($0))" } ?? "Phone height  finding floor…")
+        if mode == "aim", let s = aimSurface() {
+            lines.append("\(s.kind == "wall" ? "Wall" : "Surface") under the cross  \(feetInches(Float(s.horizontalM)))")
+        }
         if mode == "live" {
             // Diagnostic line: aim angle and phone height, to check against reality.
             let aim = tiltDownDeg.map { String(format: "Aim %.1f° %@", abs($0), $0 >= 0 ? "down" : "up") } ?? "Aim —"
@@ -280,7 +293,7 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
         }
         if mode == "live" {
             mark.setTitle(heightMode ? "Mark base" : "Mark start", for: .normal)
-            mark.isEnabled = trackingNormal && floorHeightM != nil; mark.alpha = mark.isEnabled ? 1 : 0.5
+            mark.isEnabled = trackingNormal && (floorHeightM != nil || !heightMode); mark.alpha = mark.isEnabled ? 1 : 0.5
         }
         shutter.isEnabled = !capturing && (mode == "photo" || trackingNormal) && (mode != "live" || liveValue != nil)
         shutter.alpha = shutter.isEnabled ? 1 : 0.5
@@ -291,8 +304,8 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
     @objc private func shutterTapped() {
         guard !completed, !capturing, let frame = sceneView.session.currentFrame else { return }
         if mode == "live" {
-            guard trackingNormal, var value = liveValue, let height = floorHeightM else { return }
-            value["mode"] = "live-floor"; value["source"] = "arkit"; value["cameraHeightM"] = Double(height)
+            guard trackingNormal, var value = liveValue else { return }
+            value["mode"] = "live-floor"; value["source"] = "arkit"; value["cameraHeightM"] = floorHeightM.map { Double($0) } ?? NSNull()
             value["tiltDownDeg"] = tiltDownDeg ?? NSNull(); value["accuracyValidated"] = false
             value["timestamp"] = ISO8601DateFormatter().string(from: Date())
             deliver(value)
@@ -302,6 +315,11 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
             guard trackingNormal, let tilt = tiltDownDeg else { return }
             var result: [String: Any] = ["mode": "aim", "source": "arkit", "tiltDownDeg": tilt, "accuracyValidated": false,
                                          "trackingNormal": true, "timestamp": ISO8601DateFormatter().string(from: Date())]
+            // Pointed at a wall or object: height-and-tilt would hit the floor behind it,
+            // so also report the distance to the surface ARKit finds under the cross.
+            if let s = aimSurface() {
+                result["surface"] = s.kind; result["surfaceHorizontalM"] = s.horizontalM; result["surfaceSlantM"] = s.slantM
+            }
             result["cameraHeightM"] = floorHeightM.map { Double($0) } ?? NSNull()
             result["heightSource"] = floorHeightM == nil ? NSNull() : "arkit-floor-plane"
             deliver(result)

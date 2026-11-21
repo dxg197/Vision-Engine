@@ -38,7 +38,9 @@
     minEdgeContrast: 8,    // luminance levels, inside minus outside, per edge
     minScore: 0.35,
     refine: true,
+    rejectFramed: true,    // skip bright panels inside a darker frame (pictures, signs)
   };
+  const FRAME_STEP = 25;   // luminance levels: wall beyond the band minus the band
 
   // ---------- small geometry helpers ----------
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -243,12 +245,39 @@
     }
     const minContrast = Math.min(...contrasts);
     if (minContrast < opts.minEdgeContrast) return null;
+    if (opts.rejectFramed && framed(q, e, L, sw, sh, polarity)) return null;
     const fillScore = Math.max(0, 1 - Math.abs(1 - fill) / 0.12) * Math.min(1, (hullRatio - 0.9) / 0.08);
     const contrastScore = Math.min(1, minContrast / 30);
     const aspectScore = aspect >= 1.15 && aspect <= 1.6 ? 1 : aspect < 1.15 ? 0.6 + 0.4 * (aspect - opts.minAspect) / (1.15 - opts.minAspect) : 0.6 + 0.4 * (opts.maxAspect - aspect) / (opts.maxAspect - 1.6);
     const sizeScore = 0.8 + 0.2 * Math.min(1, quadArea / (0.05 * imageArea));
     const score = fillScore * (0.5 + 0.5 * contrastScore) * aspectScore * sizeScore;
     return { quad: q, score, fill, hullRatio, minContrast, aspect, area: quadArea };
+  }
+
+  // A picture in a frame: just outside the bright panel there is a dark band (the
+  // frame) and beyond it the brighter wall again. A sheet taped to a wall has wall
+  // right outside it. Reject when, on at least three edges, the brightest of a few
+  // samples farther out is much brighter than the band just outside.
+  function framed(q, e, L, sw, sh, polarity) {
+    const short = Math.min(...e);
+    let edges = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i], b = q[(i + 1) % 4], len = e[i];
+      const dx = (b.x - a.x) / len, dy = (b.y - a.y) / len, nx = -dy, ny = dx;
+      const near = [], far = [];
+      for (let s = 1; s < 12; s++) {
+        const t = 0.15 + 0.7 * s / 12, px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t;
+        near.push(polarity * bilinear(L, sw, sh, px - 2.5 * nx, py - 2.5 * ny));
+        let best = -Infinity;
+        for (const f of [0.08, 0.15, 0.25]) {
+          const o = Math.max(6, f * short);
+          best = Math.max(best, polarity * bilinear(L, sw, sh, px - o * nx, py - o * ny));
+        }
+        far.push(best);
+      }
+      if (percentile(far, 0.5) - percentile(near, 0.5) > FRAME_STEP) edges++;
+    }
+    return edges >= 3;
   }
 
   function findCandidates(L, C, sw, sh, opts) {
@@ -449,7 +478,7 @@
     let best = null;
     for (const maxSide of [800, 560, 1120]) {
       for (const chromaWeight of [2, 4, 1]) {
-        const opts = Object.assign({}, DEFAULTS, { maxSide, minEdgeContrast: 3, minScore: 0.08, chromaWeight }, options || {});
+        const opts = Object.assign({}, DEFAULTS, { maxSide, minEdgeContrast: 3, minScore: 0.08, chromaWeight, rejectFramed: false }, options || {});
         const found = detectAtOnce(image, point, opts);
         if (found && (!best || found.score > best.score)) best = found;
       }

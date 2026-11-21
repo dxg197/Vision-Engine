@@ -3,7 +3,10 @@
 // (../core/src/reference.rs). Images come from the deterministic synthetic
 // generator in tests/paper.test.cjs (loaded from that file, not copied), are
 // written as RGB8 PNGs, and the JS detector's result on the same RGBA pixels
-// is recorded next to them in manifest.json.
+// is recorded next to them in manifest.json. Tap cases (a `tap` member)
+// record detectPaperAt at that point instead; their scenes (a cream wall with
+// a white sheet of the same brightness and a framed white sign, after
+// tests/paper-tap.test.cjs, and a dark screen in a bezel) are drawn below.
 //
 //   /opt/homebrew/bin/node scripts/export_paper_fixtures.mjs [outputDir]
 //
@@ -18,7 +21,7 @@ import {fileURLToPath} from 'node:url';
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const {detectPaper} = require(path.join(root, 'web/core/paper.js'));
+const {detectPaper, detectPaperAt} = require(path.join(root, 'web/core/paper.js'));
 const outDir = path.resolve(process.argv[2] || path.join(root, '../core/tests/fixtures/paper'));
 
 // ------------------------------------------------- generator from the test
@@ -173,17 +176,94 @@ function none(name, {W, H, bg, extra, seed, realistic = false}) {
   none('neg_bright_window_2000', {W, H, bg: beigeWall, seed: 45, extra: (x, y, col) => (x > 1900 * s && x < 2700 * s && y < 1100 * s ? [252, 252, 255] : col)});
 }
 
+// ------------------------------------------------------ tap-selection scenes
+// The scene of tests/paper-tap.test.cjs (a 1500 x 2000 photo): a stipple-textured
+// cream wall (brightness ~196), a neutral white sheet of the same brightness with
+// slight keystone, and a white sign (238) in a dark frame. Drawn here at any size
+// by evaluating the original scene at ((x + 0.5) / s, (y + 0.5) / s), s = W / 1500.
+// With noise = 1 and W = 1500 this is the test's image pixel for pixel (same rng
+// call order); noise = 0 freezes the per-pixel random texture (r -> 0.5) so the
+// PNG stays small, keeping the sinusoidal stipple.
+function rngXor(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function insideQuad(q, x, y) {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4], c = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x); if (c) { if (sign && Math.sign(c) !== sign) return false; sign = Math.sign(c); } }
+  return true;
+}
+const TAP_PAPER = [{x: 1000, y: 900}, {x: 1270, y: 890}, {x: 1285, y: 1240}, {x: 1012, y: 1250}];
+const TAP_SIGN = [{x: 150, y: 700}, {x: 420, y: 700}, {x: 420, y: 900}, {x: 150, y: 900}];
+const TAP_SIGN_INNER = [{x: 165, y: 715}, {x: 405, y: 715}, {x: 405, y: 885}, {x: 165, y: 885}];
+function tapScene(W, H, seed, noise) {
+  const s = W / 1500, data = new Uint8ClampedArray(W * H * 4), r0 = rngXor(seed);
+  const r = noise ? r0 : () => 0.5;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const X = s === 1 ? x + 0.5 : (x + 0.5) / s, Y = s === 1 ? y + 0.5 : (y + 0.5) / s;
+    const xi = X - 0.5, yi = Y - 0.5;
+    const t = (r() - 0.5) * 24 + 8 * Math.sin(xi * 0.21) * Math.sin(yi * 0.17);
+    let c = [200 + t, 196 + t, 185 + t];
+    if (insideQuad(TAP_SIGN, X, Y)) c = insideQuad(TAP_SIGN_INNER, X, Y) ? [238, 238, 236] : [70, 60, 55];
+    if (insideQuad(TAP_PAPER, X, Y)) { const n = (r() - 0.5) * 6; c = [198 + n, 199 + n, 201 + n]; }
+    const i = (y * W + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255;
+  }
+  return {data, width: W, height: H};
+}
+const scalePts = (q, s) => q.map(p => ({x: p.x * s, y: p.y * s}));
+// A dark screen (16:9, slight keystone) inside a slightly larger dark bezel on a light wall.
+const SCREEN_BEZEL = [{x: 292, y: 208}, {x: 768, y: 196}, {x: 776, y: 478}, {x: 286, y: 486}];
+const SCREEN = [{x: 306, y: 222}, {x: 754, y: 211}, {x: 761, y: 464}, {x: 300, y: 471}];
+function darkScreenScene(W, H) {
+  const data = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const X = x + 0.5, Y = y + 0.5;
+    const g = 6 * Math.sin(x * 0.013) + 4 * Math.cos(y * 0.019) - 10 * (x / W);
+    let c = [214 + g, 210 + g, 201 + g];
+    if (insideQuad(SCREEN_BEZEL, X, Y)) c = [40, 40, 43];
+    if (insideQuad(SCREEN, X, Y)) { const v = 14 + 8 * (Y - 211) / 260; c = [v, v + 2, v + 7]; }
+    const i = (y * W + x) * 4; data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255;
+  }
+  return {data, width: W, height: H};
+}
+function custom(name, {W, H, key, make, truth = null, tap = null, opts = {}, realistic = false}) {
+  cases.push({name, W, H, image: {key, make}, truth, tap, opts, realistic, renderOpts: {}, reference: null, intrinsics: null});
+}
+// The tap scene at Diamond's limit (768 x 1024) with the test's per-pixel noise, and frozen at 1500 x 2000.
+{
+  const W = 768, H = 1024, s = W / 1500, key = 'tap_scene_768x1024';
+  const make = () => tapScene(W, H, 9664, 1), paper = scalePts(TAP_PAPER, s);
+  // Automatic detection: the frame check rejects the sign (default) ...
+  custom('framed_sign_auto_768x1024', {W, H, key, make, truth: null, realistic: true});
+  // ... and without it the sign's white panel is taken.
+  custom('framed_sign_auto_noframecheck_768x1024', {W, H, key, make, truth: scalePts(TAP_SIGN_INNER, s), opts: {rejectFramed: false}, realistic: true});
+  custom('tap_sheet_768x1024', {W, H, key, make, truth: paper, tap: {x: 1140 * s, y: 1070 * s}, realistic: true});
+  custom('tap_sheet_second_point_768x1024', {W, H, key, make, truth: paper, tap: {x: 1060 * s, y: 960 * s}, realistic: true});
+  custom('tap_bare_wall_768x1024', {W, H, key, make, tap: {x: 700 * s, y: 1500 * s}, realistic: true});
+  custom('tap_sign_768x1024', {W, H, key, make, truth: scalePts(TAP_SIGN_INNER, s), tap: {x: 285 * s, y: 800 * s}, realistic: true});
+  custom('tap_image_corner_768x1024', {W, H, key, make, tap: {x: W, y: H}, realistic: true});
+}
+{
+  const W = 1500, H = 2000, key = 'tap_scene_1500x2000_smooth', make = () => tapScene(W, H, 9664, 0);
+  custom('framed_sign_auto_1500x2000', {W, H, key, make});
+  custom('tap_sheet_1500x2000', {W, H, key, make, truth: TAP_PAPER, tap: {x: 1140, y: 1070}});
+}
+{
+  const W = 1024, H = 768, key = 'tap_dark_screen_1024', make = () => darkScreenScene(W, H);
+  // The JS outlines the bezel's outer edge, not the screen: at tolerance 24 the
+  // tapped region takes in the bezel (40 vs ~18), and that region scores higher.
+  custom('tap_dark_screen_1024', {W, H, key, make, truth: SCREEN_BEZEL, tap: {x: 530, y: 340}});
+  custom('dark_screen_auto_1024', {W, H, key, make});
+}
+
 // ------------------------------------------------------------- export
 fs.mkdirSync(outDir, {recursive: true});
 const manifest = {generator: 'photo-measure-app/tests/paper.test.cjs', detector: 'photo-measure-app/web/core/paper.js', cases: []};
 const images = new Map();
 let total = 0;
 for (const c of cases) {
-  const key = JSON.stringify([c.W, c.H, c.bg.name, c.truth, c.renderOpts.seed, c.realistic]);
+  const key = c.image ? c.image.key : JSON.stringify([c.W, c.H, c.bg.name, c.truth, c.renderOpts.seed, c.realistic]);
   let img = images.get(key);
-  const file = img ? img.file : `${c.name}.png`;
+  const file = img ? img.file : `${c.image ? c.image.key : c.name}.png`;
   if (!img) {
-    img = render({width: c.W, height: c.H, background: c.bg(c.W, c.H), corners: c.truth, ...c.renderOpts});
+    img = c.image ? c.image.make() : render({width: c.W, height: c.H, background: c.bg(c.W, c.H), corners: c.truth, ...c.renderOpts});
     img.file = file;
     images.set(key, img);
     const png = encodePng(img.data, c.W, c.H);
@@ -191,15 +271,17 @@ for (const c of cases) {
     total += png.length;
   }
   const t0 = process.hrtime.bigint();
-  const r = detectPaper(img, c.opts);
+  const r = c.tap ? detectPaperAt(img, c.tap, c.opts) : detectPaper(img, c.opts);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   manifest.cases.push({
     name: c.name, file, width: c.W, height: c.H, options: c.opts,
-    expected: r ? {corners: r.corners.map(p => [p.x, p.y]), score: r.score, aspect: r.aspect} : null,
+    ...(c.tap ? {tap: [c.tap.x, c.tap.y]} : {}),
+    expected: r ? {corners: r.corners.map(p => [p.x, p.y]), score: r.score, aspect: r.aspect, ...(r.method ? {method: r.method} : {})} : null,
     truth: c.truth ? c.truth.map(p => [p.x, p.y]) : null,
     realistic: c.realistic, reference: c.reference || null, intrinsics: c.intrinsics || null, js_ms: Math.round(ms),
   });
-  process.stdout.write(`${c.name}: ${r ? `score ${r.score} aspect ${r.aspect}` : 'null'} (${ms.toFixed(0)} ms)\n`);
+  const err = r && c.truth ? Math.max(...r.corners.map(p => Math.min(...c.truth.map(t => Math.hypot(t.x - p.x, t.y - p.y))))) : null;
+  process.stdout.write(`${c.name}: ${r ? `score ${r.score} aspect ${r.aspect}${err === null ? '' : ` truth error ${err.toFixed(2)} px`}` : 'null'} (${ms.toFixed(0)} ms)\n`);
 }
 // Drop PNGs from earlier exports that no case uses any more.
 const written = new Set([...images.values()].map(i => i.file));

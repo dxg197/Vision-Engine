@@ -96,7 +96,9 @@
     recalibrate();
     if (!state.calibration) { state.mode = 'reference'; notice((state.calibrationError || 'Those corners are not usable.') + ' Drag a corner to fix it.'); render(); return false; }
     state.mode = 'measure'; state.measureKind = 'length';
-    paperStatus(`${what} selected. Check that the green outline sits on its edges; drag a corner to adjust. Wrong item? Tap “Wrong item?” and tap the right one.`);
+    paperStatus(what === 'Screen'
+      ? 'Outlined the TV. The outline usually follows the outer frame, but the size you entered is the picture area only: zoom in and drag each corner to where the picture starts.'
+      : `${what} selected. Check that the green outline sits on its edges; drag a corner to adjust. Wrong item? Tap “Wrong item?” and tap the right one.`);
     notice(`${what} selected. Check the corners, then tap two points to measure.`);
     render(); return true;
   }

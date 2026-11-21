@@ -9,6 +9,11 @@
 //! takes tightly packed RGB8. Parity is enforced by `tests/paper_parity.rs`
 //! on fixtures from `photo-measure-app/scripts/export_paper_fixtures.mjs`.
 //!
+//! [`detect_paper_at`] ports `detectPaperAt` (tap-to-select: grow a region of
+//! similar colour from the tap and outline it), and the frame check
+//! (`rejectFramed`, [`FRAME_STEP`]) that keeps [`detect_paper`] from taking a
+//! framed picture or sign for a sheet.
+//!
 //! Coordinates are continuous image coordinates: pixel `(i, j)` covers
 //! `[i, i+1] x [j, j+1]`. Corners run clockwise on screen; edge 1->2 (corners
 //! 0 and 1) is a short side of the sheet, and of the two short sides the one
@@ -70,7 +75,12 @@ pub struct DetectOptions {
     pub min_edge_contrast: f64,
     pub min_score: f64,
     pub refine: bool,
+    /// Skip bright panels inside a darker frame (pictures, signs); see [`FRAME_STEP`].
+    pub reject_framed: bool,
 }
+
+/// Luminance levels: wall beyond the band minus the band, for `rejectFramed`.
+pub const FRAME_STEP: f64 = 25.0;
 
 impl Default for DetectOptions {
     fn default() -> Self {
@@ -83,6 +93,7 @@ impl Default for DetectOptions {
             min_edge_contrast: 8.0,
             min_score: 0.35,
             refine: true,
+            reject_framed: true,
         }
     }
 }
@@ -328,10 +339,10 @@ fn downscale(rgb: &[u8], w: usize, h: usize, k: usize) -> Work {
     Work { l, c, sw, sh }
 }
 
-fn percentile(values: &[f32], q: f64) -> f64 {
+fn percentile<T: Copy + Into<f64>>(values: &[T], q: f64) -> f64 {
     let mut hist = [0u32; 512];
     for &v in values {
-        let v = js_round(v as f64) + 256.0;
+        let v = js_round(v.into()) + 256.0;
         hist[if v < 0.0 { 0 } else if v > 511.0 { 511 } else { v as usize }] += 1;
     }
     let target = q * values.len() as f64;
@@ -425,10 +436,12 @@ struct Candidate {
     area: f64,
 }
 
-fn analyse_component(comp: &Component, labels: &[u32], work: &Work, opts: &DetectOptions,
-                     image_area: f64) -> Option<Candidate> {
+/// `analyseComponent`: `img` is the working image the edges are measured on
+/// (luminance for `detectPaper`, the colour-similarity map for a tap).
+#[allow(clippy::too_many_arguments)]
+fn analyse_component(comp: &Component, labels: &[u32], img: &[f32], sw: usize, sh: usize, opts: &DetectOptions,
+                     image_area: f64, polarity: f64) -> Option<Candidate> {
     let Component { label, x0, x1, y0, y1 } = *comp;
-    let (sw, sh) = (work.sw, work.sh);
     let (bw, bh) = (x1 - x0 + 1, y1 - y0 + 1);
     // Fill holes (printed text, glare): flood the padded bbox from its corner
     // through non-component pixels; everything not reached is the filled region.
@@ -517,14 +530,17 @@ fn analyse_component(comp: &Component, labels: &[u32], work: &Work, opts: &Detec
         for s in 1..20 {
             let t = 0.1 + 0.8 * s as f64 / 20.0;
             let (px, py) = (a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-            diffs.push(bilinear(&work.l, sw, sh, px + 2.5 * nx, py + 2.5 * ny)
-                - bilinear(&work.l, sw, sh, px - 2.5 * nx, py - 2.5 * ny));
+            diffs.push(polarity * (bilinear(img, sw, sh, px + 2.5 * nx, py + 2.5 * ny)
+                - bilinear(img, sw, sh, px - 2.5 * nx, py - 2.5 * ny)));
         }
         sort_numbers(&mut diffs);
         contrasts[i] = diffs[diffs.len() >> 1];
     }
     let min_contrast = js::min(contrasts);
     if min_contrast < opts.min_edge_contrast {
+        return None;
+    }
+    if opts.reject_framed && framed(&q, &e, img, sw, sh, polarity) {
         return None;
     }
     let fill_score = js::max([0.0, 1.0 - (1.0 - fill).abs() / 0.12]) * js::min([1.0, (hull_ratio - 0.9) / 0.08]);
@@ -539,6 +555,38 @@ fn analyse_component(comp: &Component, labels: &[u32], work: &Work, opts: &Detec
     let size_score = 0.8 + 0.2 * js::min([1.0, quad_area / (0.05 * image_area)]);
     let score = fill_score * (0.5 + 0.5 * contrast_score) * aspect_score * size_score;
     Some(Candidate { quad: q, score, aspect, area: quad_area })
+}
+
+/// A picture in a frame (`framed`): just outside the bright panel there is a
+/// dark band (the frame) and beyond it the brighter wall again; a sheet taped
+/// to a wall has wall right outside it. True when, on at least three edges,
+/// the median over the edge of the brightest of a few samples farther out
+/// exceeds the median just outside by more than [`FRAME_STEP`].
+fn framed(q: &[P; 4], e: &[f64; 4], img: &[f32], sw: usize, sh: usize, polarity: f64) -> bool {
+    let short = js::min(*e);
+    let mut edges = 0;
+    for i in 0..4 {
+        let (a, b, len) = (q[i], q[(i + 1) % 4], e[i]);
+        let (dx, dy) = ((b.x - a.x) / len, (b.y - a.y) / len);
+        let (nx, ny) = (-dy, dx);
+        let mut near = Vec::with_capacity(11);
+        let mut far = Vec::with_capacity(11);
+        for s in 1..12 {
+            let t = 0.15 + 0.7 * s as f64 / 12.0;
+            let (px, py) = (a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+            near.push(polarity * bilinear(img, sw, sh, px - 2.5 * nx, py - 2.5 * ny));
+            let mut best = f64::NEG_INFINITY;
+            for f in [0.08, 0.15, 0.25] {
+                let o = js::max([6.0, f * short]);
+                best = js::max([best, polarity * bilinear(img, sw, sh, px - o * nx, py - o * ny)]);
+            }
+            far.push(best);
+        }
+        if percentile(&far, 0.5) - percentile(&near, 0.5) > FRAME_STEP {
+            edges += 1;
+        }
+    }
+    edges >= 3
 }
 
 /// Ascending sort with the JS comparator `(u, v) => u - v` (stable; NaN never occurs).
@@ -610,7 +658,7 @@ fn find_candidates(work: &Work, opts: &DetectOptions) -> Vec<Candidate> {
             let mut stack = vec![0u32; n];
             components(&mask, sw, sh, min_area, max_area, &mut labels, &mut stack)
                 .iter()
-                .filter_map(|comp| analyse_component(comp, &labels, work, opts, image_area))
+                .filter_map(|comp| analyse_component(comp, &labels, &work.l, sw, sh, opts, image_area, 1.0))
                 .collect()
         })
         .collect();
@@ -635,15 +683,40 @@ fn find_candidates(work: &Work, opts: &DetectOptions) -> Vec<Candidate> {
 
 // ------------------------------------------------- full-resolution refinement
 
+/// Similarity to a tapped colour (`sim` in `detectAtOnce`): luminance and
+/// chroma of the tap (medians on the working image) and the chroma weight.
+#[derive(Clone, Copy)]
+struct Similarity {
+    ls: f64,
+    cs: f64,
+    chroma_weight: f64,
+}
+
+impl Similarity {
+    fn at(&self, l: f64, c: f64) -> f64 {
+        js::max([0.0, 255.0 - (l - self.ls).abs() - self.chroma_weight * (c - self.cs).abs()])
+    }
+}
+
+/// Full-resolution bilinear sampler of luminance (`makeSampler`) or, with
+/// `sim`, of the similarity to a tapped colour (`sample` in `detectAtOnce`).
 struct Sampler<'a> {
     rgb: &'a [u8],
     w: usize,
     h: usize,
+    sim: Option<Similarity>,
 }
 
 impl Sampler<'_> {
-    fn lum(&self, i: usize) -> f64 {
-        0.299 * self.rgb[i] as f64 + 0.587 * self.rgb[i + 1] as f64 + 0.114 * self.rgb[i + 2] as f64
+    fn value(&self, i: usize) -> f64 {
+        let l = 0.299 * self.rgb[i] as f64 + 0.587 * self.rgb[i + 1] as f64 + 0.114 * self.rgb[i + 2] as f64;
+        match self.sim {
+            None => l,
+            Some(sim) => {
+                let (r, g, b) = (self.rgb[i], self.rgb[i + 1], self.rgb[i + 2]);
+                sim.at(l, (r.max(g).max(b) - r.min(g).min(b)) as f64)
+            }
+        }
     }
 
     fn sample(&self, x: f64, y: f64) -> f64 {
@@ -655,8 +728,8 @@ impl Sampler<'_> {
         let (ax, ay) = (fx - x0 as f64, fy - y0 as f64);
         let i = (y0 * self.w + x0) * 3;
         let j = i + self.w * 3;
-        (self.lum(i) * (1.0 - ax) + self.lum(i + 3) * ax) * (1.0 - ay)
-            + (self.lum(j) * (1.0 - ax) + self.lum(j + 3) * ax) * ay
+        (self.value(i) * (1.0 - ax) + self.value(i + 3) * ax) * (1.0 - ay)
+            + (self.value(j) * (1.0 - ax) + self.value(j + 3) * ax) * ay
     }
 }
 
@@ -710,7 +783,7 @@ struct EdgeFit {
     rms: f64,
 }
 
-fn refine_edge(sample: &Sampler, a: P, b: P, radius: f64) -> Option<EdgeFit> {
+fn refine_edge(sample: &Sampler, a: P, b: P, radius: f64, polarity: f64) -> Option<EdgeFit> {
     let (w, h) = (sample.w as f64, sample.h as f64);
     let len = dist(a, b);
     let (dx, dy) = ((b.x - a.x) / len, (b.y - a.y) / len);
@@ -730,7 +803,7 @@ fn refine_edge(sample: &Sampler, a: P, b: P, radius: f64) -> Option<EdgeFit> {
             for tt in [-1.0, 0.0, 1.0] {
                 v += sample.sample(px + nx * o + dx * tt, py + ny * o + dy * tt);
             }
-            profile[(k + ns) as usize] = v / 3.0;
+            profile[(k + ns) as usize] = polarity * v / 3.0;
         }
         let pr = |k: i64| profile[k as usize];
         let (mut best_k, mut best) = (-1i64, f64::NEG_INFINITY);
@@ -782,10 +855,10 @@ fn refine_edge(sample: &Sampler, a: P, b: P, radius: f64) -> Option<EdgeFit> {
     Some(EdgeFit { line, inlier_fraction: pts.len() as f64 / count, rms: (ss / pts.len() as f64).sqrt() })
 }
 
-fn refine_quad(sample: &Sampler, quad: &[P; 4], radius: f64) -> Option<([P; 4], [EdgeFit; 4])> {
+fn refine_quad(sample: &Sampler, quad: &[P; 4], radius: f64, polarity: f64) -> Option<([P; 4], [EdgeFit; 4])> {
     let mut edges = Vec::with_capacity(4);
     for i in 0..4 {
-        edges.push(refine_edge(sample, quad[i], quad[(i + 1) % 4], radius)?);
+        edges.push(refine_edge(sample, quad[i], quad[(i + 1) % 4], radius, polarity)?);
     }
     let mut corners = [P { x: 0.0, y: 0.0 }; 4];
     for i in 0..4 {
@@ -824,42 +897,240 @@ pub fn detect_paper(rgb: &[u8], width: u32, height: u32, options: &DetectOptions
     let k = js::max([1.0, (js::max([w as f64, h as f64]) / opts.max_side).ceil()]) as usize;
     let work = downscale(rgb, w, h, k);
     let candidates = find_candidates(&work, opts);
-    let sample = Sampler { rgb, w, h };
-    let kf = k as f64;
+    let sample = Sampler { rgb, w, h, sim: None };
     for cand in candidates {
         if cand.score < opts.min_score {
             break;
         }
-        let quad = cand.quad.map(|p| P { x: p.x * kf, y: p.y * kf });
-        if !opts.refine {
-            return Ok(Some(finish(quad, cand.score, cand.aspect, w, h)));
+        if let Some(found) = refine_candidate(&cand, k, &sample, opts, 1.0) {
+            return Ok(Some(found));
         }
-        let coarse = quad;
-        let Some((c1, _)) = refine_quad(&sample, &quad, js::max([4.0, 2.0 * kf + 3.0])) else { continue };
-        let Some((quad, edges)) = refine_quad(&sample, &c1, 3.0) else { continue };
-        // Validate: straight, consistent edges, close to the coarse shape.
-        let shift = js::max((0..4).map(|i| dist(quad[i], coarse[i])));
-        let ok = edges.iter().all(|e| e.inlier_fraction >= 0.5 && e.rms <= 1.5)
-            && shift <= js::max([6.0, 3.0 * kf])
-            && corner_angles_ok(&quad, 35.0)
-            && quad.iter().all(|p| p.x >= 0.0 && p.y >= 0.0 && p.x <= w as f64 && p.y <= h as f64);
-        if !ok {
-            continue;
-        }
-        let aspect = aspect_of(&quad);
-        if aspect < opts.min_aspect || aspect > opts.max_aspect {
-            continue;
-        }
-        let inlier = js::min(edges.iter().map(|e| e.inlier_fraction));
-        let straight = js::max(edges.iter().map(|e| e.rms));
-        let score = cand.score * js::min([1.0, inlier / 0.8])
-            * if straight <= 0.6 { 1.0 } else { 1.0 - 0.4 * (straight - 0.6) / 0.9 };
-        if score < opts.min_score {
-            continue;
-        }
-        return Ok(Some(finish(quad, score, aspect, w, h)));
     }
     Ok(None)
+}
+
+/// `refineCandidate`: scale a working-image candidate to full resolution,
+/// refine its edges twice, validate and rescore it.
+fn refine_candidate(cand: &Candidate, k: usize, sample: &Sampler, opts: &DetectOptions, polarity: f64)
+                    -> Option<Detection> {
+    let (w, h) = (sample.w, sample.h);
+    let kf = k as f64;
+    let quad = cand.quad.map(|p| P { x: p.x * kf, y: p.y * kf });
+    if !opts.refine {
+        return Some(finish(quad, cand.score, cand.aspect, w, h));
+    }
+    let coarse = quad;
+    let (c1, _) = refine_quad(sample, &quad, js::max([4.0, 2.0 * kf + 3.0]), polarity)?;
+    let (quad, edges) = refine_quad(sample, &c1, 3.0, polarity)?;
+    // Validate: straight, consistent edges, close to the coarse shape.
+    let shift = js::max((0..4).map(|i| dist(quad[i], coarse[i])));
+    let ok = edges.iter().all(|e| e.inlier_fraction >= 0.5 && e.rms <= 1.5)
+        && shift <= js::max([6.0, 3.0 * kf])
+        && corner_angles_ok(&quad, 35.0)
+        && quad.iter().all(|p| p.x >= 0.0 && p.y >= 0.0 && p.x <= w as f64 && p.y <= h as f64);
+    if !ok {
+        return None;
+    }
+    let aspect = aspect_of(&quad);
+    if aspect < opts.min_aspect || aspect > opts.max_aspect {
+        return None;
+    }
+    let inlier = js::min(edges.iter().map(|e| e.inlier_fraction));
+    let straight = js::max(edges.iter().map(|e| e.rms));
+    let score = cand.score * js::min([1.0, inlier / 0.8])
+        * if straight <= 0.6 { 1.0 } else { 1.0 - 0.4 * (straight - 0.6) / 0.9 };
+    if score < opts.min_score {
+        return None;
+    }
+    Some(finish(quad, score, aspect, w, h))
+}
+
+
+// ============================================================== tap-to-select
+
+/// Working-image long sides tried by [`detect_paper_at`], in order.
+pub const TAP_MAX_SIDES: [f64; 3] = [800.0, 560.0, 1120.0];
+/// Chroma weights of the colour similarity tried at each working size, in order.
+pub const TAP_CHROMA_WEIGHTS: [f64; 3] = [2.0, 4.0, 1.0];
+/// Region-growing tolerances (similarity levels below 255), in order.
+const TAP_TOLERANCES: [f64; 8] = [6.0, 9.0, 13.0, 18.0, 24.0, 32.0, 42.0, 55.0];
+/// [`detect_paper_at`] stops trying working sizes once its best score reaches this.
+const TAP_GOOD_SCORE: f64 = 0.3;
+
+/// The detector options the tap search sets itself (`detectPaperAt`).
+fn tap_options(options: &DetectOptions) -> Result<DetectOptions, ReferenceError> {
+    let d = DetectOptions::default();
+    if options.max_side != d.max_side || options.min_edge_contrast != d.min_edge_contrast
+        || options.min_score != d.min_score || options.reject_framed != d.reject_framed {
+        return err("with a tap, the detector options maxSide, minEdgeContrast, minScore and rejectFramed are set by \
+                    the tap search and must be left at their defaults");
+    }
+    Ok(DetectOptions { min_edge_contrast: 3.0, min_score: 0.08, reject_framed: false, ..*options })
+}
+
+/// Find the rectangle the user tapped (`detectPaperAt`). `point` is the tap in
+/// image coordinates (pixel `(i, j)` covers `[i, i+1] x [j, j+1]`); it must lie
+/// inside the image (`0 <= x <= width`, `0 <= y <= height`) or the call fails.
+///
+/// For each working size in [`TAP_MAX_SIDES`] and chroma weight in
+/// [`TAP_CHROMA_WEIGHTS`], a map of similarity to the tapped colour is built
+/// and a region is grown from the tap at increasing tolerances until it leaks
+/// to the border; each region goes through the component analysis on the
+/// similarity map (no frame check) and is refined at full resolution on the
+/// same similarity. The best-scoring outline that contains the tap is kept;
+/// later working sizes are skipped once the score reaches 0.3. Works for a
+/// bright sheet on a light wall and for a dark screen. `Ok(None)` when nothing
+/// convincing contains the tap.
+///
+/// `options` supplies `minAreaFraction`, `maxAreaFraction`, `minAspect`,
+/// `maxAspect` and `refine`; the tap search sets `maxSide`, `minEdgeContrast`
+/// (3), `minScore` (0.08) and `rejectFramed` (off) itself, and rejects options
+/// whose values for those differ from the defaults. Image limits are those of
+/// [`detect_paper`].
+pub fn detect_paper_at(rgb: &[u8], width: u32, height: u32, point: [f64; 2], options: &DetectOptions)
+                       -> Result<Option<Detection>, ReferenceError> {
+    check_image(rgb, width, height, limits::REFERENCE_MAX_EDGE)?;
+    options.validate()?;
+    let opts = tap_options(options)?;
+    let (w, h) = (width as usize, height as usize);
+    let [px, py] = point;
+    if !(px >= 0.0 && px <= w as f64 && py >= 0.0 && py <= h as f64) {
+        return err(format!("the tap must be inside the photo (got {px}, {py} in a {width}x{height} image)"));
+    }
+    let mut best: Option<Detection> = None;
+    let mut tried: Vec<usize> = Vec::with_capacity(TAP_MAX_SIDES.len());
+    for max_side in TAP_MAX_SIDES {
+        let k = js::max([1.0, (js::max([w as f64, h as f64]) / max_side).ceil()]) as usize;
+        // A working size that gives the same k gives the same results, which
+        // cannot replace `best` (only a strictly higher score does): skip it.
+        if !tried.contains(&k) {
+            tried.push(k);
+            let work = downscale(rgb, w, h, k);
+            let found: Vec<Option<Detection>> = range_iter!(0..TAP_CHROMA_WEIGHTS.len())
+                .map(|j| detect_at_once(rgb, w, h, &work, k, point, &opts, TAP_CHROMA_WEIGHTS[j]))
+                .collect();
+            for f in found.into_iter().flatten() {
+                if better(&best, &f) {
+                    best = Some(f);
+                }
+            }
+        }
+        if best.as_ref().is_some_and(|b| b.score >= TAP_GOOD_SCORE) {
+            break; // clean enough; skip the slower sizes
+        }
+    }
+    Ok(best)
+}
+
+/// One working size and chroma weight of [`detect_paper_at`] (`detectAtOnce`).
+#[allow(clippy::too_many_arguments)]
+fn detect_at_once(rgb: &[u8], w: usize, h: usize, work: &Work, k: usize, point: [f64; 2], opts: &DetectOptions,
+                  chroma_weight: f64) -> Option<Detection> {
+    let (sw, sh) = (work.sw, work.sh);
+    if sw == 0 || sh == 0 {
+        return None;
+    }
+    let n = sw * sh;
+    let kf = k as f64;
+    let sx = js::min([(sw - 1) as f64, (point[0] / kf).floor()]) as usize;
+    let sy = js::min([(sh - 1) as f64, (point[1] / kf).floor()]) as usize;
+    let (mut around, mut around_c) = (Vec::with_capacity(25), Vec::with_capacity(25));
+    for y in sy.saturating_sub(2)..=(sy + 2).min(sh - 1) {
+        for x in sx.saturating_sub(2)..=(sx + 2).min(sw - 1) {
+            around.push(work.l[y * sw + x]);
+            around_c.push(work.c[y * sw + x]);
+        }
+    }
+    // Similarity to the tapped colour: a white sheet on a cream wall differs
+    // mostly in colour (chroma), not brightness.
+    let sim = Similarity { ls: percentile(&around, 0.5), cs: percentile(&around_c, 0.5), chroma_weight };
+    let s: Vec<f32> = work.l.iter().zip(&work.c).map(|(&l, &c)| sim.at(l as f64, c as f64) as f32).collect();
+    let mut labels = vec![0u32; n];
+    let mut stack = vec![0u32; n];
+    let max_area = opts.max_area_fraction * n as f64;
+    let min_count = js::max([30.0, opts.min_area_fraction * n as f64]);
+    let mut results: Vec<Candidate> = Vec::new();
+    let mut label = 0u32;
+    for tol in TAP_TOLERANCES {
+        label += 1;
+        let (mut top, mut count, mut leaked) = (0usize, 0usize, false);
+        let (mut x0, mut x1, mut y0, mut y1) = (sx, sx, sy, sy);
+        let seed = sy * sw + sx;
+        stack[top] = seed as u32;
+        top += 1;
+        labels[seed] = label;
+        while top > 0 {
+            top -= 1;
+            let p = stack[top] as usize;
+            let (y, x) = (p / sw, p % sw);
+            count += 1;
+            if x == 0 || y == 0 || x == sw - 1 || y == sh - 1 || count as f64 > max_area {
+                leaked = true;
+                break;
+            }
+            x0 = x0.min(x);
+            x1 = x1.max(x);
+            y0 = y0.min(y);
+            y1 = y1.max(y);
+            // Not on the border, so all four neighbours exist.
+            for q in [p - 1, p + 1, p - sw, p + sw] {
+                if labels[q] != label && s[q] as f64 >= 255.0 - tol {
+                    labels[q] = label;
+                    stack[top] = q as u32;
+                    top += 1;
+                }
+            }
+        }
+        if leaked {
+            break; // larger tolerances only leak further
+        }
+        if (count as f64) < min_count {
+            continue;
+        }
+        let comp = Component { label, x0, x1, y0, y1 };
+        if let Some(a) = analyse_component(&comp, &labels, &s, sw, sh, opts, n as f64, 1.0) {
+            results.push(a);
+        }
+    }
+    if results.is_empty() {
+        return None;
+    }
+    let sample = Sampler { rgb, w, h, sim: Some(sim) };
+    // Refine every region and keep the cleanest result that contains the tap.
+    let found: Vec<Option<Detection>> = range_iter!(0..results.len())
+        .map(|i| refine_candidate(&results[i], k, &sample, opts, 1.0).filter(|d| inside_quad(&d.corners, point)))
+        .collect();
+    let mut best: Option<Detection> = None;
+    for f in found.into_iter().flatten() {
+        if better(&best, &f) {
+            best = Some(f);
+        }
+    }
+    best
+}
+
+/// `!best || found.score > best.score` (rounded scores; the earlier wins a tie).
+fn better(best: &Option<Detection>, found: &Detection) -> bool {
+    match best {
+        None => true,
+        Some(b) => found.score > b.score,
+    }
+}
+
+/// `insideQuad`: the point is on the inner side of (or on) every edge.
+fn inside_quad(q: &[[f64; 2]; 4], p: [f64; 2]) -> bool {
+    let mut sign = 0.0;
+    for i in 0..4 {
+        let (a, b) = (q[i], q[(i + 1) % 4]);
+        let c = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+        if c != 0.0 {
+            if sign != 0.0 && js::sign(c) != sign {
+                return false;
+            }
+            sign = js::sign(c);
+        }
+    }
+    true
 }
 
 fn check_image(rgb: &[u8], width: u32, height: u32, max_edge: u32) -> Result<(), ReferenceError> {
@@ -1236,6 +1507,17 @@ pub struct ReferenceRequest {
     pub references: Option<Vec<Reference>>,
     /// Detector options (JavaScript names); default: the JS defaults.
     pub detector: Option<DetectOptions>,
+    /// Tap-to-select: outline the rectangle at this point with
+    /// [`detect_paper_at`] instead of searching the whole photo.
+    pub tap: Option<Tap>,
+}
+
+/// A tap in image coordinates (pixel `(i, j)` covers `[i, i+1] x [j, j+1]`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tap {
+    pub x: f64,
+    pub y: f64,
 }
 
 /// A found and matched reference with its planar calibration.
@@ -1278,8 +1560,12 @@ impl ReferenceResult {
 pub enum ReferenceOutcome {
     Found(Box<ReferenceResult>),
     /// Nothing decided. `detection` is set when a sheet was found but no
-    /// reference could be decided.
+    /// reference could be decided (without a tap).
     NotFound { reason: String, detection: Option<Detection>, refusal: Option<NoMatch> },
+    /// With a tap only: a rectangle was outlined at the tap but its shape
+    /// matches no allowed paper size (a screen, a card, a sign). The corners
+    /// are still usable with a known length, e.g. a screen diagonal.
+    Outlined { reason: String, detection: Detection, refusal: NoMatch },
 }
 
 impl ReferenceOutcome {
@@ -1294,12 +1580,29 @@ impl ReferenceOutcome {
                 "alternatives": refusal.as_ref().map(|r| r.alternatives.clone()).unwrap_or_default(),
                 "measured_aspect": refusal.as_ref().and_then(|r| r.measured_aspect),
             }),
+            ReferenceOutcome::Outlined { reason, detection, refusal } => json!({ "ok": {
+                "reference": null,
+                "reason": reason,
+                "reference_size_m": null,
+                "corners": detection.corners,
+                "score": detection.score,
+                "aspect": detection.aspect,
+                "reference_score": null,
+                "method": null,
+                "measured_aspect": refusal.measured_aspect,
+                "alternatives": refusal.alternatives,
+                "calibration": null,
+                "calibration_error": null,
+                "review_required": true,
+                "accuracy_validated": false,
+            }}),
         }
     }
 }
 
-/// No-tap 2D calibration: detect a sheet, decide which reference it is, and
-/// calibrate the photo plane from its corners. Inputs over the profile's
+/// 2D calibration: detect a sheet (or, with `request.tap`, outline the
+/// rectangle at the tap), decide which reference it is, and calibrate the
+/// photo plane from its corners. Inputs over the profile's
 /// limits are rejected (never truncated); the detector downscales internally.
 pub fn detect_reference(rgb: &[u8], width: u32, height: u32, request: &ReferenceRequest)
                         -> Result<ReferenceOutcome, ReferenceError> {
@@ -1310,11 +1613,20 @@ pub fn detect_reference(rgb: &[u8], width: u32, height: u32, request: &Reference
         intrinsics_for(k, width, height)?;
     }
     let options = request.detector.unwrap_or_default();
-    let Some(detection) = detect_paper(rgb, width, height, &options)? else {
-        return Ok(ReferenceOutcome::NotFound { reason: "no sheet of paper found".into(), detection: None, refusal: None });
+    let found = match request.tap {
+        Some(Tap { x, y }) => detect_paper_at(rgb, width, height, [x, y], &options)?,
+        None => detect_paper(rgb, width, height, &options)?,
+    };
+    let Some(detection) = found else {
+        let reason = if request.tap.is_some() { "nothing outlined at the tap" } else { "no sheet of paper found" };
+        return Ok(ReferenceOutcome::NotFound { reason: reason.into(), detection: None, refusal: None });
     };
     let matched = match match_reference_among(&detection, request.intrinsics.as_ref(), allowed)? {
         Ok(m) => m,
+        Err(no) if request.tap.is_some() => {
+            let reason = format!("outlined, but its shape matches no known paper size ({})", no.reason);
+            return Ok(ReferenceOutcome::Outlined { reason, detection, refusal: no });
+        }
         Err(no) => {
             return Ok(ReferenceOutcome::NotFound { reason: no.reason.clone(), detection: Some(detection), refusal: Some(no) });
         }

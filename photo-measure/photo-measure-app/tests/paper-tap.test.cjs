@@ -50,12 +50,13 @@ test('the result always contains the tap', () => {
   const found = detectPaperAt(image, { x: 1140, y: 1070 });
   assert.ok(inside(found.corners, 1140, 1070));
 });
-test('a tap corrects an automatic pick of the framed sign', () => {
-  // Known limitation: the automatic detector takes the sign's white panel here.
+test('automatic detection does not take the framed sign for the paper', () => {
   const auto = detectPaper(image);
-  const fixed = detectPaperAt(image, { x: 1140, y: 1070 });
-  assert.ok(fixed && inside(fixed.corners, 1140, 1070) && !inside(fixed.corners, 285, 800));
-  if (auto) process.stdout.write(`  (automatic pick ${inside(auto.corners, 285, 800) ? 'was the sign' : 'was not the sign'})\n`);
+  assert.ok(!auto || !inside(auto.corners, 285, 800), 'picked the sign');
+});
+test('automatic detection still takes the sign when the frame check is off (the check is what helps)', () => {
+  const auto = detectPaper(image, { rejectFramed: false });
+  assert.ok(auto && inside(auto.corners, 285, 800));
 });
 test('a tap outside the photo is rejected', () => {
   assert.throws(() => detectPaperAt(image, { x: -5, y: 10 }), /inside the photo/);

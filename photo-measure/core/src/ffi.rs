@@ -154,8 +154,9 @@ pub unsafe extern "C" fn pm_quick(call_json: *const c_char) -> *mut c_char {
     })
 }
 
-/// No-tap 2D calibration: find a sheet of paper in one RGB8 photo, decide
-/// which reference size it is, and calibrate the photo plane from it.
+/// 2D calibration: find a sheet of paper in one RGB8 photo (or outline the
+/// rectangle the user tapped), decide which reference size it is, and
+/// calibrate the photo plane from it.
 ///
 /// `rgb` points to `length` bytes of tightly packed RGB8 rows; `length` must
 /// equal `width * height * 3`, each side must be 16 to 4096 px (1024 px with
@@ -163,13 +164,24 @@ pub unsafe extern "C" fn pm_quick(call_json: *const c_char) -> *mut c_char {
 /// `options_json` may be null or an object with optional members `profile`,
 /// `intrinsics` (`{fx, fy, cx, cy, width, height}`, scaled to the image when
 /// the raster differs in size only), `references` (allowed names, default
-/// `["us_letter", "a4", "us_legal"]`) and `detector` (the JS detector options).
+/// `["us_letter", "a4", "us_legal"]`), `detector` (the JS detector options,
+/// including `rejectFramed`) and `tap` (`{"x", "y"}` in image coordinates,
+/// pixel `i` covering `[i, i+1]`; it must lie inside the image). With a tap the
+/// rectangle at that point is outlined (`reference::detect_paper_at`) instead
+/// of searching the whole photo; `detector` may then only set
+/// `minAreaFraction`, `maxAreaFraction`, `minAspect`, `maxAspect` and `refine`.
 ///
 /// Returns `{"ok": {reference, reference_size_m, corners, score, aspect,
 /// reference_score, method, measured_aspect, alternatives, calibration,
 /// calibration_error, review_required: true, accuracy_validated: false}}`,
 /// `{"ok": null, "reason", "detection", "alternatives", "measured_aspect"}`
-/// when nothing is decided, or `{"error": ...}` for invalid input.
+/// when nothing is decided, or `{"error": ...}` for invalid input. With a tap,
+/// an outline whose shape matches no allowed paper size (a screen) is still
+/// returned: `{"ok": {"reference": null, "reason", "corners", "score",
+/// "aspect", "measured_aspect", "alternatives", "calibration": null, ...}}`
+/// with the same members as a match (the reference-specific ones null); a tap
+/// that outlines nothing gives `{"ok": null, "reason": "nothing outlined at
+/// the tap", ...}`.
 ///
 /// # Safety
 /// `rgb` must point to `length` readable bytes (it may be null only when
@@ -276,6 +288,37 @@ mod tests {
                         r#"{"detector": {"maxSide": 0}}"#, "[1]"] {
                 let text = CString::new(bad).unwrap();
                 let out = take(pm_detect_reference(px.as_ptr(), px.len(), 64, 48, text.as_ptr()));
+                assert!(out["error"].is_string(), "{bad}: {out}");
+            }
+        }
+    }
+
+    #[test]
+    fn detect_reference_with_a_tap() {
+        // A bright letter-shaped sheet on a darker wall, tapped in its middle.
+        let (w, h) = (240usize, 200usize);
+        let mut px = vec![0u8; w * h * 3];
+        for y in 0..h {
+            for x in 0..w {
+                let inside = (70..150).contains(&x) && (45..149).contains(&y);
+                let v = if inside { 232 } else { 120 + ((x * 7 + y * 3) % 9) as u8 };
+                px[(y * w + x) * 3..][..3].copy_from_slice(&[v, v, v.saturating_sub(4)]);
+            }
+        }
+        unsafe {
+            let call = |opts: &str| {
+                let text = CString::new(opts).unwrap();
+                take(pm_detect_reference(px.as_ptr(), px.len(), w as u32, h as u32, text.as_ptr()))
+            };
+            let out = call(r#"{"tap": {"x": 110.5, "y": 97}}"#);
+            assert_eq!(out["ok"]["reference"], "us_letter", "{out}");
+            assert!(out["ok"]["calibration"].is_object(), "{out}");
+            let wall = call(r#"{"tap": {"x": 20, "y": 20}}"#);
+            assert!(wall["ok"].is_null() && wall["reason"] == "nothing outlined at the tap", "{wall}");
+            for bad in [r#"{"tap": {"x": -1, "y": 20}}"#, r#"{"tap": {"x": 20, "y": 200.5}}"#, r#"{"tap": {"x": 20}}"#,
+                        r#"{"tap": {"x": 20, "y": 20, "z": 0}}"#, r#"{"tap": null, "x": 1}"#,
+                        r#"{"tap": {"x": 110, "y": 97}, "detector": {"maxSide": 800}}"#] {
+                let out = call(bad);
                 assert!(out["error"].is_string(), "{bad}: {out}");
             }
         }
