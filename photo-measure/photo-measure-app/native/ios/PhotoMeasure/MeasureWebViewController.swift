@@ -70,7 +70,7 @@ final class MeasureWebViewController: UIViewController, WKScriptMessageHandler, 
               let action = body["action"] as? String else { return }
         switch action {
         case "capture":
-            guard let mode = body["mode"] as? String, ["distance", "box", "room", "scan", "photo", "aim", "live"].contains(mode) else {
+            guard let mode = body["mode"] as? String, ["distance", "box", "room", "roomceiling", "scan", "photo", "aim", "live"].contains(mode) else {
                 sendError("invalid_mode", "Select distance, box, room, 3D scan, photo, or aim capture."); return
             }
             startCapture(mode: mode)
