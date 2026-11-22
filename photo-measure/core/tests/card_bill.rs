@@ -1,3 +1,4 @@
+#![cfg(feature = "experimental-cards")]
 //! Card and banknote detection (`reference::detect_card_or_banknote` through
 //! `detect_reference`) on small procedural scenes rendered here: a flat object
 //! projected through a pinhole camera, supersampled, on a textured

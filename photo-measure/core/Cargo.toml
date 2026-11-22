@@ -25,10 +25,17 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 default = ["parallel"]
 parallel = ["dep:rayon"]
 cli = ["dep:image"]
+# Card and banknote references: FAILED their pre-registered held-out test
+# (PREREG_CARD_BILL_DETECTION.md), so they are off unless this is enabled for research.
+experimental-cards = []
 
 [[bin]]
 name = "pm-reconstruct"
 required-features = ["cli"]
+
+[[example]]
+name = "reference_eval"
+required-features = ["cli", "experimental-cards"]
 
 [profile.release]
 lto = "thin"

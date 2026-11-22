@@ -1359,9 +1359,18 @@ fn alternatives(aspect: f64, tolerance: f64, allowed: &[Reference], skip: Option
         .collect()
 }
 
+/// Card and banknote references failed their pre-registered held-out test
+/// (card hit rate 66.1% against an 80% bar; PREREG_CARD_BILL_DETECTION.md), so they
+/// are refused unless the `experimental-cards` feature is enabled for research.
+pub const CARD_BANKNOTE_ENABLED: bool = cfg!(feature = "experimental-cards");
+pub const CARD_BANKNOTE_OFF: &str = "id1_card and us_banknote references are switched off: they failed their pre-registered held-out test; use a sheet of paper";
+
 fn check_allowed(allowed: &[Reference]) -> Result<(), ReferenceError> {
     if allowed.is_empty() {
         return err("the list of allowed references is empty");
+    }
+    if !CARD_BANKNOTE_ENABLED && allowed.iter().any(|&r| is_card_bill(r)) {
+        return err(CARD_BANKNOTE_OFF);
     }
     if let Some(r) = allowed.iter().find(|r| !r.detectable()) {
         return err(format!("reference {} is not supported by the detector yet", r.as_str()));
@@ -2751,6 +2760,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "experimental-cards")]
     fn cards_and_bills_match_and_business_cards_do_not() {
         let k = intr(880.0, SIZE);
         for (r, views) in [
@@ -2779,6 +2789,17 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(feature = "experimental-cards"))]
+    fn cards_and_banknotes_are_switched_off() {
+        let px = vec![128u8; 64 * 48 * 3];
+        for refs in [vec![Reference::Id1Card], vec![Reference::UsBanknote], vec![Reference::Id1Card, Reference::A4]] {
+            let req = ReferenceRequest { references: Some(refs), ..Default::default() };
+            assert_eq!(detect_reference(&px, 64, 48, &req).unwrap_err().0, CARD_BANKNOTE_OFF);
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "experimental-cards")]
     fn mixed_reference_sets_and_card_options_are_rejected() {
         let px = vec![128u8; 64 * 48 * 3];
         let mixed = ReferenceRequest { references: Some(vec![Reference::Id1Card, Reference::A4]), ..Default::default() };

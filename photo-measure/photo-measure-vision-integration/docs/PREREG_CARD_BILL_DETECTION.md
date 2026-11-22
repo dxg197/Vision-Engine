@@ -211,3 +211,69 @@ outline: the four edges of cards on granite or with patterned faces do not come 
 as lines, so no outline is proposed. The remaining wrong answers are
 banknotes whose sides mix the paper edge and the printed border band in a
 combination that happens to have the note's aspect.
+
+## Held-out results (seeds 900001–902000)
+
+Run 2026-11-21 on the frozen commit `9355829`, exactly as in the held-out
+procedure above: 700 cards, 700 banknotes, 600 negatives, each run with its
+true intrinsics (judged) and without (descriptive). Nothing was changed after
+the results were seen; the five frozen files' SHA-256s matched the table above
+before and after the run. No step crashed.
+
+| # | Criterion | Threshold | Held-out (with intrinsics) | Verdict |
+|---|---|---|---|---|
+| C1 | Card hit rate | ≥ 80 % | 66.1 % (463 / 700; 237 missed, 0 wrong) | **FAIL** |
+| C2 | Banknote hit rate | ≥ 70 % | 78.0 % (546 / 700; 149 missed, 5 wrong) | PASS |
+| C3 | Wrong among positives | ≤ 1 % | 0.36 % (5 / 1400, all banknotes, corner RMS 10–22 px) | PASS |
+| C4 | Any detection on negatives | ≤ 2 % | 0.17 % (1 / 600: a business card reported as `us_banknote`) | PASS |
+| C5 | Business card as ID-1 | ≤ 5 % | 0 % (0 / 60) | PASS |
+| C6 | Paper fixtures unchanged | 100 % | outputs byte-identical to the baseline; parity tests pass (parallel and serial) | PASS |
+
+**Overall verdict: FAIL** (all criteria must pass; C1 fails).
+
+Without intrinsics (descriptive): all 2000 renders were refused with "card and
+banknote references need camera intrinsics"; no reference was returned (C5
+without intrinsics 0 / 60).
+
+Median corner RMS of hits: card 0.07 px, banknote 0.09 px. Detection time with
+intrinsics: median 51 ms, max 475 ms (release build, 1024 px; the laptop was
+under heavy load from other processes during the run, so these times are
+higher than the 28 ms measured on dev).
+
+Descriptive, with intrinsics (hit rate, n in brackets):
+
+- Cards by background: fabric 73 % (157), granite 32 % (132), laminate 81 %
+  (119), paper 82 % (157), wood 61 % (135). By face: solid 81 % (137), solid
+  with emboss and chip 74 % (62), gradient 76 % (164), gradient with emboss
+  79 % (80), patterned 45 % (183), patterned with emboss 50 % (74). By colour:
+  blue 67 %, gold 54 %, green 78 %, navy 77 %, near-black 67 %, orange 69 %,
+  purple 64 %, red 65 %, silver 59 %, white 61 %. By tilt: 0–10° 68 %, 10–20°
+  64 %, 20–30° 69 %, 30–40° 62 %. By size: 4–8 % 63 %, 8–12 % 67 %, 12–18 %
+  63 %, 18–25 % 71 %.
+- Banknotes by background: fabric 93 % (137), granite 75 % (122), laminate
+  70 % (155), paper 63 % (140), wood 90 % (146). Green 80 % (333), grey 76 %
+  (367). By tilt: 0–10° 81 %, 10–20° 83 %, 20–30° 74 %, 30–40° 74 %. By size:
+  4–8 % 69 %, 8–12 % 76 %, 12–18 % 78 %, 18–25 % 88 %.
+- Negatives by type (detections / 60): none 0, phone 0, book 0, sticky note 0,
+  business card 1 (as `us_banknote`), coaster 0, playing card 0, TV remote 0,
+  cut card 0, cut banknote 0.
+
+Held-out results track the dev results closely (dev: C1 68.6 %, C2 77.4 %, C3
+0.36 %, C4 0 %). The detector is reliable when it answers (no wrong card,
+0.36 % wrong banknotes) but misses a third of cards, mostly on granite, on
+wood, and with patterned faces. Card and banknote references therefore do not
+meet the pre-registered bar; per the reporting rules, thresholds are not
+retuned after this run.
+
+## Outcome
+
+The pre-registered test FAILED (C1). As decided before the run, card and
+banknote references are switched off in the shipped crate: `detect_reference`
+and `pm_detect_reference` refuse `id1_card` and `us_banknote` with the message
+"id1_card and us_banknote references are switched off: they failed their
+pre-registered held-out test; use a sheet of paper". Banknotes passing C2 on
+their own is not used to enable them: that would be a decision made after seeing
+the result. The detector stays in the code behind the `experimental-cards`
+Cargo feature for research. Reproducing the run needs that feature
+(`--features cli,experimental-cards`). Any future attempt needs a new
+pre-registration with new held-out seeds.

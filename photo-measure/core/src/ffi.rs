@@ -289,10 +289,17 @@ mod tests {
             assert!(big["error"].as_str().unwrap().contains("4096"), "{big}");
             let cards = CString::new(r#"{"references": ["id1_card", "us_banknote"]}"#).unwrap();
             let none = take(pm_detect_reference(px.as_ptr(), px.len(), 64, 48, cards.as_ptr()));
-            assert!(none["ok"].is_null() && none["reason"] == "card and banknote references need camera intrinsics", "{none}");
             let cards_k = CString::new(r#"{"references": ["id1_card"], "intrinsics": {"fx": 60, "fy": 60, "cx": 32, "cy": 24, "width": 64, "height": 48}}"#).unwrap();
-            let none = take(pm_detect_reference(px.as_ptr(), px.len(), 64, 48, cards_k.as_ptr()));
-            assert!(none["ok"].is_null() && none["reason"] == "no card or banknote found", "{none}");
+            let none_k = take(pm_detect_reference(px.as_ptr(), px.len(), 64, 48, cards_k.as_ptr()));
+            if crate::reference::CARD_BANKNOTE_ENABLED {
+                assert!(none["ok"].is_null() && none["reason"] == "card and banknote references need camera intrinsics", "{none}");
+                assert!(none_k["ok"].is_null() && none_k["reason"] == "no card or banknote found", "{none_k}");
+            } else {
+                // Switched off after failing the held-out test: refused, never guessed.
+                for out in [&none, &none_k] {
+                    assert_eq!(out["error"], crate::reference::CARD_BANKNOTE_OFF, "{out}");
+                }
+            }
             for bad in [r#"{"references": ["id1_card", "a4"]}"#, r#"{"references": ["napkin"]}"#, r#"{"unknown": 1}"#,
                         r#"{"references": ["us_banknote"], "tap": {"x": 5, "y": 5}}"#,
                         r#"{"references": ["id1_card"], "detector": {"maxSide": 640}}"#,
