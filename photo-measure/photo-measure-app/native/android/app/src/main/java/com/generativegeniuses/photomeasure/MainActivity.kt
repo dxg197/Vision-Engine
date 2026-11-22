@@ -108,7 +108,7 @@ class MainActivity : Activity() {
                 if (captureActive || pendingExport != null) { sendError("busy", "Finish the current native action first."); return@runOnUiThread }
                 try {
                     val mode = JSONObject(raw).getString("mode")
-                    require(mode in setOf("distance", "box", "room", "scan"))
+                    require(mode in setOf("distance", "box", "room", "roomceiling", "scan"))
                     captureActive = true
                     val activity = if (mode == "scan") SpatialCaptureActivity::class.java else ARCaptureActivity::class.java
                     startActivityForResult(Intent(this@MainActivity, activity).putExtra("mode", mode), captureRequest)

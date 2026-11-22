@@ -38,6 +38,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.abs
+import kotlin.math.asin
 import kotlin.math.sqrt
 
 /** Native camera capture. All measurement coordinates are ARCore metres, Y up. */
@@ -63,11 +64,16 @@ class ARCaptureActivity : Activity() {
     private lateinit var mode: String
     private val sessionId = UUID.randomUUID().toString()
     private val commands = ConcurrentLinkedQueue<String>()
+    // Ceiling room mode (set on the render thread, read on the UI thread).
+    @Volatile private var floorY: Float? = null
+    @Volatile private var ceilingHeight: Float? = null
+    @Volatile private var ceilingSource = ""
+    @Volatile private var hasCeilingBase = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mode = intent.getStringExtra("mode") ?: "distance"
-        if (mode !in setOf("distance", "box", "room")) { fail("invalid_mode", "Unsupported capture mode."); return }
+        if (mode !in setOf("distance", "box", "room", "roomceiling")) { fail("invalid_mode", "Unsupported capture mode."); return }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val root = FrameLayout(this)
         root.setOnApplyWindowInsetsListener { view, insets ->
@@ -123,7 +129,7 @@ class ARCaptureActivity : Activity() {
                 }
                 val created=Session(this)
                 created.configure(Config(created).apply {
-                    planeFindingMode=if(mode=="room") Config.PlaneFindingMode.HORIZONTAL else Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
+                    planeFindingMode=if(mode=="room" || mode=="roomceiling") Config.PlaneFindingMode.HORIZONTAL else Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
                     updateMode=Config.UpdateMode.LATEST_CAMERA_IMAGE
                     depthMode=Config.DepthMode.DISABLED
                 })
@@ -164,11 +170,16 @@ class ARCaptureActivity : Activity() {
         instructions.text=when(mode) {
             "distance" -> "Aim the center cross at a detected physical surface, then Measure. Range is from the camera at that instant."
             "box" -> if(pointCount<4) "Box point ${pointCount+1}/4: ${listOf("common corner","width endpoint","depth endpoint","height endpoint")[pointCount]}. All three edges share the first corner." else "Four box points captured. Finish or Undo to adjust."
+            "roomceiling" -> when {
+                ceilingHeight == null && !hasCeilingBase -> "Step 1: find the ceiling height. Point at the floor, then put the cross where a wall meets the floor at a clear spot and tap Add point."
+                ceilingHeight == null -> "Step 2: aim straight up that wall to where it meets the ceiling, then tap Add point."
+                else -> "Ceiling corners: tap each corner where two walls meet the ceiling, in order around the room ($pointCount captured). Do not repeat the first corner."
+            }
             else -> "Room: add floor corners in perimeter order ($pointCount captured). Use one floor level; do not repeat the first corner."
         }
         add.isEnabled=normalTracking && (mode!="box" || pointCount<4) && pointCount<100
-        undo.isEnabled=pointCount>0
-        done.isEnabled=normalTracking && if(mode=="box")pointCount==4 else pointCount>=3
+        undo.isEnabled=pointCount>0 || (mode=="roomceiling" && (hasCeilingBase || ceilingHeight!=null))
+        done.isEnabled=normalTracking && (if(mode=="box")pointCount==4 else pointCount>=3) && (mode!="roomceiling" || ceilingHeight!=null)
     }
     private fun updateTracking(normal: Boolean, count: Int, message: String) {
         runOnUiThread {
@@ -190,6 +201,8 @@ class ARCaptureActivity : Activity() {
     private inner class CaptureRenderer : GLSurfaceView.Renderer {
         private val background=CameraBackground()
         private val anchors=ArrayList<Anchor>()
+        private var ceilingBase: Anchor?=null
+        private var lastLive=0L
         private var width=1; private var height=1
         private var boundSession: Session?=null
         private var lastProjection=0L
@@ -223,8 +236,11 @@ class ARCaptureActivity : Activity() {
                 while(command!=null && !completed) {
                     when(command) {
                         "undo" -> if(anchors.isNotEmpty()){anchors.removeAt(anchors.lastIndex).detach();report("Last point removed.")}
+                            else if(mode=="roomceiling" && ceilingHeight!=null){ceilingHeight=null;if(ceilingSource=="arcore-ceiling-plane")floorY=null;report("Ceiling height cleared.")}
+                            else if(mode=="roomceiling" && ceilingBase!=null){ceilingBase?.detach();ceilingBase=null;hasCeilingBase=false;floorY=null;report("Wall base removed.")}
                         "add" -> {
                             if(!normal)report("Wait for normal tracking before adding a point.")
+                            else if(mode=="roomceiling")addCeiling(frame)
                             else if((mode!="box" || anchors.size<4) && anchors.size<100) {
                                 val result=hit(frame)
                                 if(result==null)report("No detected surface at the cross. Move the phone and try again.")
@@ -241,12 +257,27 @@ class ARCaptureActivity : Activity() {
                             val enough=if(mode=="box")anchors.size==4 else anchors.size>=3
                             if(!normal || anchors.any { it.trackingState!=TrackingState.TRACKING })report("Wait until tracking and every point anchor are stable.")
                             else if(mode=="room" && !level(anchors.map { it.pose }))report("Refined floor anchors differ by more than 2 cm. Undo and recapture the affected corners.")
+                            else if(mode=="roomceiling") {
+                                val f=floorY; val h=ceilingHeight
+                                if(f!=null && h!=null && anchors.size>=3) {
+                                    // Ceiling corners straight down to floor level give the floor plan.
+                                    val floorPoses=anchors.map { Pose.makeTranslation(it.pose.tx(),f,it.pose.tz()) }
+                                    deliver(capture(floorPoses,frame).put("mode","room").put("captureMethod","ceiling_plane_intersection")
+                                        .put("ceilingHeightM",h.toDouble()).put("ceilingHeightSource",ceilingSource)
+                                        .put("pointLabels",JSONArray(floorPoses.indices.map { "ceiling-corner-${it+1}" })))
+                                }
+                            }
                             else if(enough)deliver(capture(anchors.map { it.pose },frame))
                         }
                     }
                     command=commands.poll()
                 }
                 if(completed)return
+                if(mode=="roomceiling" && ceilingHeight==null && ceilingBase!=null && frame.timestamp-lastLive>100_000_000L) {
+                    lastLive=frame.timestamp
+                    val c=ceilingCandidate(frame)
+                    report(if(c!=null)"Ceiling height ${"%.1f".format(c/0.0254f)} in. Tap Add point to keep it." else "Aim straight up from the marked spot to where the wall meets the ceiling.")
+                }
                 if(frame.timestamp-lastProjection>33_000_000L) {
                     lastProjection=frame.timestamp
                     frame.camera.getProjectionMatrix(projection,0,0.01f,1000f)
@@ -262,6 +293,64 @@ class ARCaptureActivity : Activity() {
                     overlay.post { overlay.points=points;overlay.hasSurface=hasSurface;overlay.invalidate() }
                 }
             } catch(error:Exception){fail("ar_failed",error.message ?: "AR capture failed. Start a new session.")}
+        }
+        /** Ray through the screen centre: camera position and its forward axis. */
+        private fun centreRay(frame: Frame): Pair<FloatArray, FloatArray> {
+            val pose=frame.camera.displayOrientedPose
+            val z=pose.zAxis
+            val d=floatArrayOf(-z[0],-z[1],-z[2]); val n=sqrt((d[0]*d[0]+d[1]*d[1]+d[2]*d[2]).toDouble()).toFloat()
+            return Pair(floatArrayOf(pose.tx(),pose.ty(),pose.tz()), floatArrayOf(d[0]/n,d[1]/n,d[2]/n))
+        }
+        /** The floor under the cross: an upward horizontal plane well below the camera (not limited to its polygon). */
+        private fun floorHit(frame: Frame): Pose? = frame.hitTest(width/2f,height/2f).firstOrNull {
+            val plane=it.trackable as? Plane
+            plane!=null && plane.trackingState==TrackingState.TRACKING && plane.type==Plane.Type.HORIZONTAL_UPWARD_FACING
+                && it.hitPose.ty() < frame.camera.pose.ty()-0.25f
+        }?.hitPose
+        /** Ceiling height from the wall-base point: closest approach of the cross ray to the vertical through it. */
+        private fun ceilingCandidate(frame: Frame): Float? {
+            val base=ceilingBase?.pose ?: return null
+            val (o,d)=centreRay(frame)
+            val w=floatArrayOf(base.tx()-o[0],base.ty()-o[1],base.tz()-o[2])
+            val b=d[1]; val dd=w[1]; val e=d[0]*w[0]+d[1]*w[1]+d[2]*w[2]; val den=1-b*b
+            if(den<1e-6f)return null
+            val h=(b*e-dd)/den; val t=(e-b*dd)/den
+            if(t<=0f || h<=1.5f || h>=6f)return null
+            val miss=sqrt(((base.tx()-(o[0]+t*d[0])).let{it*it}+(base.ty()+h-(o[1]+t*d[1])).let{it*it}+(base.tz()-(o[2]+t*d[2])).let{it*it}).toDouble()).toFloat()
+            return if(miss<=maxOf(0.05f,0.05f*t))h else null
+        }
+        /** A ceiling plane ARCore found (downward-facing, above the camera), as a height above the floor. */
+        private fun detectedCeiling(frame: Frame): Float? {
+            val f=floorY ?: return null
+            return session?.getAllTrackables(Plane::class.java)?.filter { it.trackingState==TrackingState.TRACKING && it.type==Plane.Type.HORIZONTAL_DOWNWARD_FACING && it.centerPose.ty()>frame.camera.pose.ty()+0.2f }
+                ?.map { it.centerPose.ty()-f }?.filter { it>1.5f && it<6f }?.maxOrNull()
+        }
+        private fun addCeiling(frame: Frame) {
+            val active=session ?: return
+            val h=ceilingHeight
+            if(h==null) {
+                if(ceilingBase==null) {
+                    val hit=floorHit(frame) ?: run { report("Point at the floor until the phone finds it, then aim where a wall meets the floor."); return }
+                    floorY=hit.ty()
+                    val found=detectedCeiling(frame)
+                    if(found!=null){ceilingHeight=found;ceilingSource="arcore-ceiling-plane";report("The phone found the ceiling: ${"%.1f".format(found/0.0254f)} in up. Now tap the ceiling corners.");return}
+                    ceilingBase=active.createAnchor(hit); hasCeilingBase=true
+                    report("Wall base marked. Now aim straight up the wall to the ceiling.")
+                } else {
+                    val c=ceilingCandidate(frame) ?: run { report("Aim straight up from the marked spot to where the wall meets the ceiling."); return }
+                    ceilingHeight=c; ceilingSource="vertical-from-wall-base"
+                    report("Ceiling height ${"%.1f".format(c/0.0254f)} in. Now tap the ceiling corners in order.")
+                }
+                return
+            }
+            val f=floorY ?: return
+            val (o,d)=centreRay(frame)
+            if(Math.toDegrees(asin(d[1].toDouble().coerceIn(-1.0,1.0)))<=8.0){report("Tilt the phone up more at that corner, or step back from it.");return}
+            val t=(f+h-o[1])/d[1]
+            if(t<=0f || t>=20f){report("That corner is too far away. Move closer.");return}
+            val p=Pose.makeTranslation(o[0]+t*d[0],o[1]+t*d[1],o[2]+t*d[2])
+            if(anchors.any { distance(it.pose,p)<0.05 }){report("That corner is too close to an existing one.");return}
+            anchors.add(active.createAnchor(p)); report("Ceiling corner ${anchors.size} placed.")
         }
         private fun distance(a:Pose,b:Pose):Double {val x=(a.tx()-b.tx()).toDouble();val y=(a.ty()-b.ty()).toDouble();val z=(a.tz()-b.tz()).toDouble();return sqrt(x*x+y*y+z*z)}
         private fun level(poses:List<Pose>):Boolean = poses.isEmpty() || poses.maxOf { it.ty() }-poses.minOf { it.ty() } <= 0.02f
