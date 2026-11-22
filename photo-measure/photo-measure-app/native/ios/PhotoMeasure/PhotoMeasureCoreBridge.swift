@@ -80,7 +80,25 @@ enum PhotoMeasureCoreBridge {
                 "poseRefinementAccepted": refinement?["accepted"] as? Bool ?? false,
                 "scaleCheck": scale,
                 "engine": report["engine"] ?? NSNull(),
-                "seconds": seconds]
+                "seconds": seconds,
+                "cloud": cloud(report)]
+    }
+
+    /// Released points for the in-app 3D viewer: [x, y, z, r, g, b, sigma] in metres
+    /// (ARKit world, gravity-aligned, +y up). sigma bounds each point's position: a
+    /// verified point meets its relative precision (2%) of its range from the cameras.
+    static let maxCloudPoints = 20_000
+    static func cloud(_ report: [String: Any]) -> [String: Any] {
+        let points = (report["points"] as? [[String: Any]]) ?? []
+        let round4 = { (v: Double) in (v * 10_000).rounded() / 10_000 }
+        let compact: [[Double]] = points.prefix(maxCloudPoints).compactMap { p in
+            guard let xyz = p["point_world_m"] as? [Double], xyz.count == 3, xyz.allSatisfy({ $0.isFinite }) else { return nil }
+            let rgb = (p["color_rgb"] as? [Int]) ?? [160, 160, 160]
+            let support = p["support"] as? [String: Any]
+            let range = support?["range_m"] as? Double ?? 0, precision = support?["relative_precision"] as? Double ?? 0.02
+            return xyz.map(round4) + rgb.prefix(3).map(Double.init) + [round4(range * precision)]
+        }
+        return ["up": [0, 1, 0], "points": compact, "truncated": points.count > maxCloudPoints]
     }
 
     /// JPEG/PNG -> tightly packed RGB8; the decoded size must equal the calibration raster.

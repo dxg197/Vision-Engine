@@ -62,3 +62,19 @@ How each result is reported:
 - **Failures:** they are reported as they came out, and the thresholds are not
   changed afterwards.
 - **Descriptive:** errors by distance, and the refusal and "Unreliable" counts.
+
+## Addendum (added 2026-11-21, still before any field measurement)
+
+The 3D scan viewer was added after this plan was written, so it gets a method of
+its own:
+
+| Method | What to measure |
+|---|---|
+| M7 3D scan, point to point in the viewer | Distances between clear corners or marks on objects 2–6 ft across, scanned from 3–8 ft |
+
+| # | Criterion | Threshold |
+|---|---|---|
+| A8 | Median relative error, M7 | ≤ 5% |
+
+Pick dots that sit on the corner or mark you measured with the tape. If no dot
+sits close to it, record "no usable dot" as an outcome.

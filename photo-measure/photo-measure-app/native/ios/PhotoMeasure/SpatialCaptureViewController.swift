@@ -77,7 +77,7 @@ final class SpatialCaptureViewController: UIViewController, ARSessionDelegate, U
         guard trackingNormal, !started, !ending, !completed else { return }
         do {
             let parent = FileManager.default.temporaryDirectory
-            let folder = parent.appendingPathComponent("DiamondScan-" + UUID().uuidString, isDirectory: true)
+            let folder = parent.appendingPathComponent("PhotoMeasureScan-" + UUID().uuidString, isDirectory: true)
             let capture = try SpatialCaptureRecorder(directory: folder)
             capture.onProgress = { [weak self] count in
                 guard let self else { return }
@@ -169,7 +169,7 @@ final class SpatialCaptureViewController: UIViewController, ARSessionDelegate, U
         }
         deliver(["mode": "scan", "schemaVersion": "diamond-spatial-export/1", "exported": true,
                  "sessionId": recorder.sessionID, "frameCount": savedFrames,
-                 "filename": outputDirectory?.lastPathComponent ?? "DiamondScan", "accuracyValidated": false,
+                 "filename": outputDirectory?.lastPathComponent ?? "PhotoMeasureScan", "accuracyValidated": false,
                  "reconstruction": reconstruction ?? NSNull()])
     }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {

@@ -10,3 +10,4 @@
 .tilt-buttons{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px calc(16px + env(safe-area-inset-bottom))}
 .tilt-buttons button{min-height:52px}
 .floor-result{border-top:1px solid var(--border);padding-top:14px;margin-top:14px}.floor-result:first-child{border-top:0;margin-top:0;padding-top:0}
+.scan-viewer{margin-top:20px;border-top:1px solid var(--border);padding-top:16px}.scan-stage{width:100%;border-radius:10px;overflow:hidden;background:#10272a}.scan-canvas{display:block;touch-action:none;cursor:grab}.scan-measurements{margin-top:10px}

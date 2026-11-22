@@ -67,6 +67,8 @@ object SpatialReconstruction {
         } finally { bitmap.recycle() }
     }
 
+    private val MAX_CLOUD_POINTS = 20_000
+
     /** Keys match the iOS shell's summary exactly; see native/README.md. */
     private fun summarize(report: JSONObject, seconds: Double): JSONObject {
         val quality = report.optJSONObject("quality") ?: JSONObject()
@@ -87,6 +89,28 @@ object SpatialReconstruction {
             .put("scaleCheck", scaleSummary)
             .put("engine", report.optString("engine"))
             .put("seconds", Math.round(seconds * 10) / 10.0)
+            .put("cloud", cloud(report))
+    }
+
+    /** Released points for the in-app 3D viewer; same format as the iOS shell's `cloud`. */
+    private fun cloud(report: JSONObject): JSONObject {
+        val points = report.optJSONArray("points") ?: JSONArray()
+        val out = JSONArray()
+        val round4 = { v: Double -> Math.round(v * 10_000) / 10_000.0 }
+        for (i in 0 until minOf(points.length(), MAX_CLOUD_POINTS)) {
+            val p = points.optJSONObject(i) ?: continue
+            val xyz = p.optJSONArray("point_world_m") ?: continue
+            if (xyz.length() != 3) continue
+            val x = xyz.optDouble(0); val y = xyz.optDouble(1); val z = xyz.optDouble(2)
+            if (!x.isFinite() || !y.isFinite() || !z.isFinite()) continue
+            val rgb = p.optJSONArray("color_rgb")
+            val support = p.optJSONObject("support")
+            val sigma = (support?.optDouble("range_m", 0.0) ?: 0.0) * (support?.optDouble("relative_precision", 0.02) ?: 0.02)
+            out.put(JSONArray().put(round4(x)).put(round4(y)).put(round4(z))
+                .put(rgb?.optInt(0, 160) ?: 160).put(rgb?.optInt(1, 160) ?: 160).put(rgb?.optInt(2, 160) ?: 160).put(round4(sigma)))
+        }
+        return JSONObject().put("up", JSONArray().put(0).put(1).put(0)).put("points", out)
+            .put("truncated", points.length() > MAX_CLOUD_POINTS)
     }
 
     private fun writeAtomic(destination: File, bytes: ByteArray) {

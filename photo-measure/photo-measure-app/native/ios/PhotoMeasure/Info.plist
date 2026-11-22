@@ -9,7 +9,7 @@
   <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
   <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
   <key>LSRequiresIPhoneOS</key><true/>
-  <key>NSCameraUsageDescription</key><string>Use the camera to select measurement points on real surfaces.</string>
+  <key>NSCameraUsageDescription</key><string>Photo Measure uses the camera to take measurement photos and to measure distances and heights with augmented reality.</string>
   <key>NSPhotoLibraryUsageDescription</key><string>Choose a photo to estimate dimensions on a known surface.</string>
   <key>NSPhotoLibraryAddUsageDescription</key><string>Save annotated measurement images when you choose Save Image.</string>
   <key>UILaunchScreen</key><dict/>
@@ -18,6 +18,6 @@
     <key>UIApplicationSupportsMultipleScenes</key><false/>
   </dict>
   <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
-  <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
   <key>UIRequiresFullScreen</key><true/>
 </dict></plist>

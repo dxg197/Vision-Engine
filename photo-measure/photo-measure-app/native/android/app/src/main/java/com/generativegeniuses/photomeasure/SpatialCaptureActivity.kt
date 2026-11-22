@@ -171,7 +171,7 @@ class SpatialCaptureActivity : Activity() {
     private fun startScan() {
         if (!normalTracking || recorder != null || ending || completed) return
         try {
-            val directory = File(cacheDir, "DiamondScan-${UUID.randomUUID()}")
+            val directory = File(cacheDir, "PhotoMeasureScan-${UUID.randomUUID()}")
             recorder = SpatialCaptureRecorder(directory) { count ->
                 savedFrames = count
                 if (!ending && !completed) {
