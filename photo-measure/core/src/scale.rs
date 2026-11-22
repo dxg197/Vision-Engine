@@ -100,7 +100,7 @@ pub fn check(views: &[View], reference: &Reference, min_parallax_deg: f64) -> Va
         let mean = estimates.iter().sum::<f64>() / 6.0;
         (mean, estimates.iter().map(|e| (e / mean - 1.0).abs()).fold(0.0, f64::max))
     };
-    solve_and_judge(&base, &used, min_parallax_deg, shape, |m| m / side, "measured_side_m")
+    solve_and_judge(&base, &used, min_parallax_deg, shape, |m| m / side, "measured_side_m", false)
 }
 
 /// A rectangular reference of known size (a sheet of paper, later cards and bills).
@@ -196,7 +196,7 @@ pub fn check_sheet(views: &[SheetView], reference: &SheetReference, min_parallax
         let mean = estimates.iter().sum::<f64>() / 6.0;
         (mean, estimates.iter().map(|e| (e / mean - 1.0).abs()).fold(0.0, f64::max))
     };
-    let mut out = solve_and_judge(&base, &raw, min_parallax_deg, shape, |m| m, "measured_scale_ratio");
+    let mut out = solve_and_judge(&base, &raw, min_parallax_deg, shape, |m| m, "measured_scale_ratio", true);
     if let Some(m) = out.get("measured_scale_ratio").and_then(Value::as_f64) {
         // The measured sheet in metres (AR scale), short side first.
         out["measured_width_m"] = (m * w).into();
@@ -208,9 +208,11 @@ pub fn check_sheet(views: &[SheetView], reference: &SheetReference, min_parallax
 /// Triangulate the four corners with the AR poses, estimate the scale ratio with
 /// an AR-prior plus jackknife uncertainty, and judge it. `shape` returns the
 /// size statistic and its relative spread from four 3D corners; `ratio_of` turns
-/// the statistic into the AR-to-reference ratio.
+/// the statistic into the AR-to-reference ratio. `list_views` adds the frame
+/// ids of the views kept (`view_frame_ids`).
 fn solve_and_judge(base: &dyn Fn(&str, &str) -> Value, used: &[CornerView], min_parallax_deg: f64,
-                   shape: impl Fn(&[Vector3<f64>]) -> (f64, f64), ratio_of: impl Fn(f64) -> f64, size_key: &str) -> Value {
+                   shape: impl Fn(&[Vector3<f64>]) -> (f64, f64), ratio_of: impl Fn(f64) -> f64, size_key: &str,
+                   list_views: bool) -> Value {
     type Solved = (f64, f64, f64, f64, Vec<i64>);
     let solve = |subset: &[&CornerView]| -> Result<Solved, &'static str> {
         let mut corners = Vec::with_capacity(4);
@@ -279,6 +281,9 @@ fn solve_and_judge(base: &dyn Fn(&str, &str) -> Value, used: &[CornerView], min_
         base("consistent", "ar_scale_matches_reference")
     };
     out["views"] = n.into();
+    if list_views {
+        out["view_frame_ids"] = kept.into();
+    }
     out[size_key] = mean.into();
     out["ar_to_reference_ratio"] = ratio.into();
     out["ratio_sigma"] = sigma.into();

@@ -22,7 +22,8 @@ use crate::geometry::{median, triangulate_track, Intrinsics, Observation, Pose};
 use crate::limits::Profile;
 use crate::sensors::{self, DepthSample, FrameSensors, Plane, SensorInputs};
 use crate::marker::{self, Detection};
-use crate::scale::{self, Reference};
+use crate::scale::{self, Reference, SheetReference, SheetView};
+use crate::reference as sheet_detector;
 use crate::raster::{laplacian_variance, rgb_to_gray};
 use crate::refine::{refine_poses, Camera, PosePrior, Track};
 use crate::sift::{detect_and_compute, Features, SiftParams};
@@ -73,6 +74,143 @@ impl Default for Options {
     }
 }
 
+/// The optional scale reference of a request: a printed marker (the original
+/// form, `{"dictionary", "marker_id", "side_length_m"}`, unchanged) or a sheet
+/// of paper of known size (`{"kind": "sheet", "reference": "us_letter"}`).
+/// An object with a `kind` member is a sheet; one without is a marker. Each
+/// form rejects unknown members.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum ScaleReference {
+    Marker(Reference),
+    Sheet(SheetRequest),
+}
+
+impl From<Reference> for ScaleReference {
+    fn from(r: Reference) -> Self {
+        ScaleReference::Marker(r)
+    }
+}
+
+impl ScaleReference {
+    pub fn validate(&self) -> Result<(), String> {
+        match self {
+            ScaleReference::Marker(r) => r.validate(),
+            ScaleReference::Sheet(s) => s.validate(),
+        }
+    }
+}
+
+/// A sheet of paper used as the scale reference. Only the paper sizes the
+/// detector finds (`reference::PAPER_REFERENCES`) are accepted.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SheetRequest {
+    pub reference: sheet_detector::Reference,
+}
+
+impl SheetRequest {
+    pub fn validate(&self) -> Result<(), String> {
+        if sheet_detector::PAPER_REFERENCES.contains(&self.reference) {
+            Ok(())
+        } else {
+            Err(format!("sheet reference must be one of {}", paper_names()))
+        }
+    }
+
+    /// The sheet's size in metres, short side first.
+    pub fn scale_reference(&self) -> SheetReference {
+        let (w, h) = self.reference.size_mm();
+        SheetReference { reference: self.reference.as_str().into(), width_m: w / 1000.0, height_m: h / 1000.0 }
+    }
+}
+
+fn paper_names() -> String {
+    sheet_detector::PAPER_REFERENCES.iter().map(|r| format!("`{}`", r.as_str())).collect::<Vec<_>>().join(", ")
+}
+
+impl Serialize for SheetRequest {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut st = s.serialize_struct("SheetRequest", 2)?;
+        st.serialize_field("kind", "sheet")?;
+        st.serialize_field("reference", self.reference.as_str())?;
+        st.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for ScaleReference {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct RawSheet {
+            kind: String,
+            reference: String,
+        }
+        let value = Value::deserialize(d)?;
+        if !value.is_object() {
+            return Err(D::Error::custom("reference must be an object"));
+        }
+        if value.get("kind").is_none() {
+            // The original marker form, with its own unknown-field errors.
+            return serde_json::from_value::<Reference>(value).map(ScaleReference::Marker)
+                .map_err(|e| D::Error::custom(format!("reference (marker): {e}")));
+        }
+        if value["kind"] != "sheet" {
+            return Err(D::Error::custom(format!(
+                "reference kind must be \"sheet\" (omit kind for a printed marker), got {}", value["kind"])));
+        }
+        let raw: RawSheet = serde_json::from_value(value)
+            .map_err(|e| D::Error::custom(format!("reference (sheet): {e}")))?;
+        debug_assert_eq!(raw.kind, "sheet");
+        let found = sheet_detector::PAPER_REFERENCES.iter().find(|r| r.as_str() == raw.reference);
+        match found {
+            Some(&reference) => Ok(ScaleReference::Sheet(SheetRequest { reference })),
+            None => Err(D::Error::custom(format!(
+                "reference (sheet): unknown sheet `{}`, expected one of {}", raw.reference, paper_names()))),
+        }
+    }
+}
+
+/// One frame's sheet detection for the scale check (pixels freed afterwards).
+struct SheetSeen {
+    found: bool,
+    /// Detector-convention corners when the detection matched the requested sheet.
+    matched: Option<[[f64; 2]; 4]>,
+    refusal: Option<String>,
+}
+
+/// Find the requested sheet in one frame and decide whether it is that sheet,
+/// using the frame's calibration (corners undistorted for the shape test).
+fn detect_sheet(frame: &Frame, sheet: &SheetRequest) -> SheetSeen {
+    let missed = |found: bool, why: String| SheetSeen { found, matched: None, refusal: Some(why) };
+    let detection = match sheet_detector::detect_paper(&frame.rgb, frame.width, frame.height,
+                                                       &sheet_detector::DetectOptions::default()) {
+        Ok(Some(d)) => d,
+        Ok(None) => return missed(false, "no_sheet_found".into()),
+        Err(e) => return missed(false, e.0),
+    };
+    let k = &frame.intrinsics;
+    let mut shape = detection.clone();
+    if k.distortion.iter().any(|&v| v != 0.0) {
+        for c in shape.corners.iter_mut() {
+            // Detector pixel i covers [i, i+1]; the calibration's pixel centres are integers.
+            let Some(n) = k.undistort(Vector2::new(c[0] - 0.5, c[1] - 0.5)) else {
+                return missed(true, "corner_outside_calibration".into());
+            };
+            *c = [n.x * k.fx + k.cx + 0.5, n.y * k.fy + k.cy + 0.5];
+        }
+    }
+    let camera = sheet_detector::CameraIntrinsics { fx: k.fx, fy: k.fy, cx: k.cx + 0.5, cy: k.cy + 0.5,
+                                                    width: k.width as f64, height: k.height as f64 };
+    match sheet_detector::match_reference_among(&shape, Some(&camera), &[sheet.reference]) {
+        Ok(Ok(m)) if m.reference == sheet.reference => SheetSeen { found: true, matched: Some(detection.corners), refusal: None },
+        Ok(Ok(m)) => missed(true, format!("matched {}", m.reference.as_str())),
+        Ok(Err(no)) => missed(true, no.reason),
+        Err(e) => missed(true, e.0),
+    }
+}
+
 #[derive(Debug)]
 pub struct InputError(pub String);
 
@@ -94,6 +232,8 @@ struct Prepared {
     raster_sha256: String,
     pose_refined: bool,
     markers: Vec<Detection>,
+    /// Sheet detection, only with a sheet reference.
+    sheet: Option<SheetSeen>,
     /// RGB at each keypoint (nearest pixel); the frame's pixels are released
     /// after preparation to bound memory on phones.
     colors: Vec<[u8; 3]>,
@@ -538,6 +678,14 @@ pub fn reconstruct_native_with_reference(frames: Vec<Frame>, world_id: &str, opt
     reconstruct_native_with_inputs(frames, world_id, options, reference, &SensorInputs::default(), None)
 }
 
+/// As `reconstruct_native_with_inputs`, with either form of scale reference
+/// (printed marker or sheet of paper; see [`ScaleReference`]).
+pub fn reconstruct_native_with_scale_reference(frames: Vec<Frame>, world_id: &str, options: &Options,
+                                               reference: Option<&ScaleReference>, sensor_inputs: &SensorInputs,
+                                               profile: Option<Profile>) -> Result<Value, InputError> {
+    reconstruct(frames, world_id, options, reference, sensor_inputs, profile)
+}
+
 /// Check the optional profile and sensor inputs against the frames' rasters.
 /// With no profile and empty `sensors` this accepts everything.
 pub fn validate_sensor_inputs(rasters: &[&Intrinsics], frame_indices: &[i64], sensors: &SensorInputs,
@@ -565,6 +713,12 @@ pub fn validate_sensor_inputs(rasters: &[&Intrinsics], frame_indices: &[i64], se
 pub fn reconstruct_native_with_inputs(frames: Vec<Frame>, world_id: &str, options: &Options,
                                       reference: Option<&Reference>, sensor_inputs: &SensorInputs,
                                       profile: Option<Profile>) -> Result<Value, InputError> {
+    let reference = reference.cloned().map(ScaleReference::Marker);
+    reconstruct(frames, world_id, options, reference.as_ref(), sensor_inputs, profile)
+}
+
+fn reconstruct(frames: Vec<Frame>, world_id: &str, options: &Options, reference: Option<&ScaleReference>,
+               sensor_inputs: &SensorInputs, profile: Option<Profile>) -> Result<Value, InputError> {
     {
         let rasters: Vec<&Intrinsics> = frames.iter().map(|f| &f.intrinsics).collect();
         let indices: Vec<i64> = frames.iter().map(|f| f.frame_index).collect();
@@ -577,6 +731,8 @@ pub fn reconstruct_native_with_inputs(frames: Vec<Frame>, world_id: &str, option
     if world_id.is_empty() || world_id.len() > 128 {
         return Err(InputError("native frames require a nonempty bounded world_id".into()));
     }
+    let marker_reference = match reference { Some(ScaleReference::Marker(r)) => Some(r), _ => None };
+    let sheet_reference = match reference { Some(ScaleReference::Sheet(s)) => Some(s), _ => None };
     let sift = SiftParams { n_features: options.max_features, upsample: options.sift_upsample, ..SiftParams::default() };
     let mut prepared = Vec::with_capacity(frames.len());
     for frame in frames {
@@ -587,7 +743,7 @@ pub fn reconstruct_native_with_inputs(frames: Vec<Frame>, world_id: &str, option
         let (w, h) = (frame.width as usize, frame.height as usize);
         let gray = rgb_to_gray(&frame.rgb, w, h);
         let features = detect_and_compute(&gray, w, h, &sift);
-        let markers = if reference.is_some() { marker::detect(&gray, w, h) } else { Vec::new() };
+        let markers = if marker_reference.is_some() { marker::detect(&gray, w, h) } else { Vec::new() };
         let sharpness = laplacian_variance(&gray, w, h);
         drop(gray);
         let colors = features.keypoints.iter().map(|k| {
@@ -597,12 +753,14 @@ pub fn reconstruct_native_with_inputs(frames: Vec<Frame>, world_id: &str, option
             [frame.rgb[o], frame.rgb[o + 1], frame.rgb[o + 2]]
         }).collect();
         let raster_sha256 = sha256_hex(&frame.rgb);
+        // The sheet detector downscales internally; it runs while this frame's pixels are held.
+        let sheet = sheet_reference.map(|s| detect_sheet(&frame, s));
         let mut frame = frame;
         frame.rgb = Vec::new();
         let keypoints = features.keypoints.iter().map(|k| Vector2::new(k.x as f64, k.y as f64)).collect();
         prepared.push(Prepared {
             frame_id: frame.frame_index, sharpness,
-            raster_sha256, pose_refined: false, pose, keypoints, features, frame, markers, colors,
+            raster_sha256, pose_refined: false, pose, keypoints, features, frame, markers, sheet, colors,
         });
     }
     let cache = MatchCache { frames: &prepared, ratio: options.match_ratio, cache: Default::default() };
@@ -662,10 +820,21 @@ pub fn reconstruct_native_with_inputs(frames: Vec<Frame>, world_id: &str, option
     let baseline = positions.iter().flat_map(|a| positions.iter().map(move |b| (a - b).norm())).fold(0.0, f64::max);
     let minimum_baseline = 0.01;
     let scale_check = match reference {
-        Some(r) => {
+        Some(ScaleReference::Marker(r)) => {
             let views: Vec<scale::View> = prepared.iter().map(|p| scale::View { frame_id: p.frame_id,
                 intrinsics: &p.frame.intrinsics, pose: p.pose.as_ref(), detections: &p.markers }).collect();
             scale::check(&views, r, options.min_parallax_deg)
+        }
+        Some(ScaleReference::Sheet(s)) => {
+            let views: Vec<SheetView> = prepared.iter().map(|p| SheetView { frame_id: p.frame_id,
+                intrinsics: &p.frame.intrinsics, pose: p.pose.as_ref(),
+                corners: p.sheet.as_ref().and_then(|d| d.matched) }).collect();
+            let mut out = scale::check_sheet(&views, &s.scale_reference(), options.min_parallax_deg);
+            out["detections"] = prepared.iter().map(|p| {
+                let d = p.sheet.as_ref().expect("sheet detection runs for every frame with a sheet reference");
+                json!({"frame_id": p.frame_id, "found": d.found, "matched": d.matched.is_some(), "refusal": d.refusal})
+            }).collect::<Vec<_>>().into();
+            out
         }
         None => json!({"verdict": "not_requested"}),
     };
@@ -680,7 +849,9 @@ pub fn reconstruct_native_with_inputs(frames: Vec<Frame>, world_id: &str, option
     if motion["rotation_only_explains_motion"] == true { reasons.push("image_motion_explained_by_camera_rotation") }
     else if !translation_observed { reasons.push("insufficient_independent_translation_evidence") }
     if scale_disagrees { reasons.push("ar_scale_disagrees_with_reference") }
-    let guidance = if scale_disagrees {
+    let guidance = if scale_disagrees && sheet_reference.is_some() {
+        "Retake: the AR session's scale disagrees with the sheet of paper. Restart tracking, move slowly, and keep the whole sheet in view."
+    } else if scale_disagrees {
         "Retake: the AR session's scale disagrees with the printed marker. Restart tracking, move slowly, and keep the marker in view."
     } else if sufficient {
         "Review visible surface coverage and capture another view for any unobserved feature."
@@ -785,9 +956,10 @@ pub struct Request {
     pub world_id: String,
     #[serde(default)]
     pub options: Option<Options>,
-    /// Optional printed marker of known size for the AR scale check.
+    /// Optional reference of known size for the AR scale check: a printed
+    /// marker or a sheet of paper (see [`ScaleReference`]).
     #[serde(default)]
-    pub reference: Option<Reference>,
+    pub reference: Option<ScaleReference>,
     /// Optional request profile; `diamond-mobile` allows 2 to 20 frames of at
     /// most 1024 px per side (see `limits`).
     #[serde(default)]
@@ -929,8 +1101,8 @@ impl Request {
         if sensor_inputs.is_empty() {
             sensor_inputs = SensorInputs::default();
         }
-        reconstruct_native_with_inputs(frames, &self.world_id, &self.options.unwrap_or_default(),
-                                       self.reference.as_ref(), &sensor_inputs, self.profile)
+        reconstruct(frames, &self.world_id, &self.options.unwrap_or_default(),
+                    self.reference.as_ref(), &sensor_inputs, self.profile)
     }
 }
 
@@ -1077,6 +1249,50 @@ mod tests {
         m["frames"][0]["gravity_camera"] = json!([0.0, 0.0, 1.0]);
         m["profile"] = "diamond".into();
         assert!(parse_err(&m).contains("capture manifest profile"));
+    }
+
+    #[test]
+    fn marker_reference_parses_as_before() {
+        let mut r = request(3, 800);
+        r["reference"] = json!({"dictionary": "DICT_4X4_50", "marker_id": 3, "side_length_m": 0.1});
+        let ok = Request::parse(&r.to_string()).unwrap();
+        let marker = Reference { dictionary: "DICT_4X4_50".into(), marker_id: 3, side_length_m: 0.1 };
+        assert_eq!(ok.reference, Some(ScaleReference::Marker(marker.clone())));
+        // The report echoes it byte for byte as the marker struct did.
+        assert_eq!(serde_json::to_string(&ok.reference.unwrap()).unwrap(), serde_json::to_string(&marker).unwrap());
+        r["reference"]["colour"] = "black".into();
+        let e = parse_err(&r);
+        assert!(e.contains("unknown field `colour`") && e.contains("marker_id"), "{e}");
+        r["reference"] = json!({"dictionary": "DICT_4X4_50", "marker_id": 3});
+        assert!(parse_err(&r).contains("missing field `side_length_m`"));
+    }
+
+    #[test]
+    fn sheet_reference_parses_and_rejects() {
+        let mut r = request(3, 800);
+        for (name, reference) in [("us_letter", sheet_detector::Reference::UsLetter),
+                                  ("a4", sheet_detector::Reference::A4),
+                                  ("us_legal", sheet_detector::Reference::UsLegal)] {
+            r["reference"] = json!({"kind": "sheet", "reference": name});
+            let ok = Request::parse(&r.to_string()).unwrap();
+            assert_eq!(ok.reference, Some(ScaleReference::Sheet(SheetRequest { reference })));
+            assert_eq!(json!(ok.reference.unwrap()), json!({"kind": "sheet", "reference": name}));
+        }
+        let letter = SheetRequest { reference: sheet_detector::Reference::UsLetter }.scale_reference();
+        assert_eq!((letter.width_m, letter.height_m), (0.2159, 0.2794));
+        for (bad, needle) in [
+            (json!({"kind": "sheet", "reference": "tabloid"}), "unknown sheet `tabloid`, expected one of `us_letter`, `a4`, `us_legal`"),
+            (json!({"kind": "sheet", "reference": "id1_card"}), "unknown sheet `id1_card`"),
+            (json!({"kind": "sheet", "reference": "us_letter", "margin_mm": 5}), "reference (sheet): unknown field `margin_mm`"),
+            (json!({"kind": "sheet"}), "missing field `reference`"),
+            (json!({"kind": "card", "reference": "us_letter"}), "reference kind must be \"sheet\""),
+            (json!({"kind": "sheet", "reference": "us_letter", "side_length_m": 0.2}), "unknown field `side_length_m`"),
+            (json!("us_letter"), "reference must be an object"),
+        ] {
+            r["reference"] = bad;
+            let e = parse_err(&r);
+            assert!(e.contains(needle), "{e}");
+        }
     }
 
     #[test]

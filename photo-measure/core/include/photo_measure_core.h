@@ -52,8 +52,15 @@ char *pm_quick(const char *call_json);
  *   "profile":    "diamond-mobile"
  *   "intrinsics": {"fx","fy","cx","cy","width","height"} (pixels; scaled to
  *                 the image when only the raster size differs)
- *   "references": allowed names, default ["us_letter", "a4", "us_legal"]
- *                 ("id1_card" and "us_banknote" are reserved and rejected)
+ *   "references": allowed names, default ["us_letter", "a4", "us_legal"].
+ *                 ["id1_card"], ["us_banknote"] or both select the edge-based
+ *                 card / banknote detector instead (a bank card 85.60 x 53.98
+ *                 mm with rounded corners, a US note 155.956 x 66.294 mm);
+ *                 they cannot be mixed with paper sizes, nor combined with
+ *                 "tap" or "detector" (an error). They need "intrinsics":
+ *                 without them the result is always {"ok": null, "reason":
+ *                 "card and banknote references need camera intrinsics"}.
+ *                 Nothing found: "reason" is "no card or banknote found".
  *   "detector":   detector options with the web app's names (maxSide, ...,
  *                 rejectFramed)
  *   "tap":        {"x", "y"}: outline the rectangle at this point instead of

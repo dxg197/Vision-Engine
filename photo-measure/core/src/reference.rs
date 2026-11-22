@@ -1154,9 +1154,9 @@ fn check_image(rgb: &[u8], width: u32, height: u32, max_edge: u32) -> Result<(),
 
 // ============================================================ reference table
 
-/// Known flat references. Only the paper sizes are detected and matched now;
-/// cards and banknotes are listed so the names are stable, and are rejected
-/// until they have their own detector and held-out test.
+/// Known flat references. Paper sizes are found by [`detect_paper`]; the ID-1
+/// card and the US banknote by the edge-based [`detect_card_or_banknote`]
+/// (pre-registered test: `docs/PREREG_CARD_BILL_DETECTION.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -1164,9 +1164,9 @@ pub enum Reference {
     UsLetter,
     A4,
     UsLegal,
-    /// ISO/IEC 7810 ID-1 card (bank card): 85.60 x 53.98 mm. Not detected yet.
+    /// ISO/IEC 7810 ID-1 card (bank card): 85.60 x 53.98 mm, corners rounded at 3.18 mm.
     Id1Card,
-    /// US banknote: 155.956 x 66.294 mm (6.14 x 2.61 in). Not detected yet.
+    /// US banknote: 155.956 x 66.294 mm (6.14 x 2.61 in).
     UsBanknote,
 }
 
@@ -1201,9 +1201,10 @@ impl Reference {
         h / w
     }
 
-    /// Whether the current detector can find this reference.
+    /// Whether a detector can find this reference: the paper sizes with
+    /// [`detect_paper`], the card and the banknote with [`detect_card_or_banknote`].
     pub fn detectable(self) -> bool {
-        PAPER_REFERENCES.contains(&self)
+        PAPER_REFERENCES.contains(&self) || CARD_BILL_REFERENCES.contains(&self)
     }
 }
 
@@ -1404,12 +1405,14 @@ pub fn match_reference(detection: &Detection, intrinsics: Option<&CameraIntrinsi
 /// sheet's metric aspect, and the angle between them must be near 90 degrees
 /// (otherwise the quad is not a rectangle under this camera, and we refuse).
 /// Each reference is scored by `|ln(measured / reference aspect)|` against
-/// [`INTRINSICS_TOLERANCE`], with [`INTRINSICS_MARGIN`] to the runner-up.
+/// [`INTRINSICS_TOLERANCE`] ([`CARD_INTRINSICS_TOLERANCE`] when `allowed` has a
+/// card or banknote), with [`INTRINSICS_MARGIN`] to the runner-up.
 ///
 /// Without intrinsics the image aspect is used with [`IMAGE_TOLERANCE`] and
 /// [`IMAGE_MARGIN`], and the same decision must also come out for the metric
 /// aspect under each of [`ASSUMED_FOCAL_FACTORS`]; a strongly tilted sheet
-/// (whose shape depends on the camera) is refused.
+/// (whose shape depends on the camera) is refused. A card or banknote in
+/// `allowed` is always refused without intrinsics ([`CARD_NEEDS_INTRINSICS`]).
 ///
 /// The outer error is an invalid input; the inner `Err` is a refusal.
 pub fn match_reference_among(detection: &Detection, intrinsics: Option<&CameraIntrinsics>, allowed: &[Reference])
@@ -1427,7 +1430,9 @@ pub fn match_reference_among(detection: &Detection, intrinsics: Option<&CameraIn
     match intrinsics {
         Some(k) => {
             let (fx, fy, cx, cy) = intrinsics_for(k, detection.image_width, detection.image_height)?;
-            let tol = INTRINSICS_TOLERANCE;
+            // Paper keeps its tolerance; a card or banknote is measured from sharp edges and
+            // a printed border inside a note changes its aspect by little, so it is tighter.
+            let tol = if allowed.iter().any(|&r| is_card_bill(r)) { CARD_INTRINSICS_TOLERANCE } else { INTRINSICS_TOLERANCE };
             let Some((ratio, cos)) = metric_shape(&q, fx, fy, cx, cy) else {
                 return Ok(Err(refuse("the sheet's corners are degenerate".into(), None, tol)));
             };
@@ -1459,10 +1464,13 @@ pub fn match_reference_among(detection: &Detection, intrinsics: Option<&CameraIn
                 Err(reason) => Err(refuse(reason, Some(aspect), tol)),
             })
         }
+        None if allowed.iter().any(|&r| is_card_bill(r)) => {
+            Ok(Err(NoMatch { reason: CARD_NEEDS_INTRINSICS.into(), alternatives: Vec::new(), measured_aspect: None }))
+        }
         None => {
-            let tol = IMAGE_TOLERANCE;
+            let (tol, margin) = (IMAGE_TOLERANCE, IMAGE_MARGIN);
             let aspect = image_aspect(&q);
-            let (reference, mut score) = match decide(aspect, tol, IMAGE_MARGIN, allowed) {
+            let (reference, mut score) = match decide(aspect, tol, margin, allowed) {
                 Ok(v) => v,
                 Err(reason) => return Ok(Err(refuse(reason, Some(aspect), tol))),
             };
@@ -1471,7 +1479,7 @@ pub fn match_reference_among(detection: &Detection, intrinsics: Option<&CameraIn
                 let f = factor * w.max(h);
                 let assumed = metric_shape(&q, f, f, w / 2.0, h / 2.0)
                     .map(|(ratio, _)| ratio)
-                    .and_then(|ratio| decide(ratio, tol, IMAGE_MARGIN, allowed).ok());
+                    .and_then(|ratio| decide(ratio, tol, margin, allowed).ok());
                 match assumed {
                     Some((r, s)) if r == reference => score = score.min(s),
                     _ => {
@@ -1493,6 +1501,970 @@ pub fn match_reference_among(detection: &Detection, intrinsics: Option<&CameraIn
     }
 }
 
+// ================================================ card and banknote detection
+
+/// References found by the edge-based detector ([`detect_card_or_banknote`]).
+pub const CARD_BILL_REFERENCES: [Reference; 2] = [Reference::Id1Card, Reference::UsBanknote];
+/// With intrinsics, for cards and banknotes: |ln| aspect tolerance (0.8 %).
+pub const CARD_INTRINSICS_TOLERANCE: f64 = 0.008;
+/// Cards and banknotes are never matched without camera intrinsics: from the
+/// image aspect alone a tilted card cannot be told from a business card or a
+/// legal-shaped outline. This is the refusal reason.
+pub const CARD_NEEDS_INTRINSICS: &str = "card and banknote references need camera intrinsics";
+
+/// Long side of the card detector's working image.
+const EDGE_MAX_SIDE: f64 = 512.0;
+/// Edge pixels: colour gradient (Di Zenzo, Sobel / 8, levels per working pixel) at least this.
+const EDGE_MIN_GRADIENT: f32 = 3.0;
+/// Region growing: gradient directions within this of the region's (radians, 22.5 degrees).
+const SEGMENT_ANGLE_TOL: f64 = 0.3927;
+const SEGMENT_MIN_PIXELS: usize = 8;
+const SEGMENT_MIN_LENGTH: f64 = 10.0;
+const SEGMENT_MAX_RMS: f64 = 1.0;
+/// Lines (merged collinear segments) kept for quad hypotheses, longest support first.
+const MAX_LINES: usize = 64;
+const MAX_LINES_TOTAL: usize = 400;
+/// Hypotheses verified at full resolution, best coverage first.
+const MAX_VERIFIED: usize = 24;
+/// Fraction of each edge skipped at both ends when refining (card corners are
+/// rounded over 3.18 / 53.98 = 5.9 % of the short side).
+const CARD_END_MARGIN: f64 = 0.12;
+
+fn is_card_bill(r: Reference) -> bool {
+    CARD_BILL_REFERENCES.contains(&r)
+}
+
+/// Angle difference modulo pi.
+fn angle_diff(a: f64, b: f64) -> f64 {
+    let d = (a - b).rem_euclid(std::f64::consts::PI);
+    d.min(std::f64::consts::PI - d)
+}
+
+struct ColorWork {
+    rgb: Vec<f32>,
+    sw: usize,
+    sh: usize,
+}
+
+fn downscale_rgb(rgb: &[u8], w: usize, h: usize, k: usize) -> ColorWork {
+    let (sw, sh) = (w / k, h / k);
+    let inv = 1.0 / (k * k) as f32;
+    let mut out = vec![0f32; 3 * sw * sh];
+    if sw > 0 {
+        rows_mut!(&mut out, 3 * sw).enumerate().for_each(|(sy, row)| {
+            for yy in sy * k..sy * k + k {
+                for sx in 0..sw {
+                    let mut i = (yy * w + sx * k) * 3;
+                    for _ in 0..k {
+                        for c in 0..3 {
+                            row[3 * sx + c] += rgb[i + c] as f32;
+                        }
+                        i += 3;
+                    }
+                }
+            }
+            for v in row.iter_mut() {
+                *v *= inv;
+            }
+        });
+    }
+    ColorWork { rgb: out, sw, sh }
+}
+
+impl ColorWork {
+    fn bilinear(&self, x: f64, y: f64) -> [f64; 3] {
+        let (w, h) = (self.sw, self.sh);
+        let (mut fx, mut fy) = (x - 0.5, y - 0.5);
+        if fx < 0.0 { fx = 0.0 } else if fx > w as f64 - 1.001 { fx = w as f64 - 1.001 }
+        if fy < 0.0 { fy = 0.0 } else if fy > h as f64 - 1.001 { fy = h as f64 - 1.001 }
+        let (x0, y0) = (fx as usize, fy as usize);
+        let (ax, ay) = (fx - x0 as f64, fy - y0 as f64);
+        let i = (y0 * w + x0) * 3;
+        let j = i + 3 * w;
+        let v = |k: usize| self.rgb[k] as f64;
+        [0, 1, 2].map(|c| {
+            (v(i + c) * (1.0 - ax) + v(i + 3 + c) * ax) * (1.0 - ay) + (v(j + c) * (1.0 - ax) + v(j + 3 + c) * ax) * ay
+        })
+    }
+}
+
+/// Colour gradient (Di Zenzo structure tensor of per-channel Sobel), its
+/// direction (radians in [0, pi)), and the thinned edge map.
+struct Gradient {
+    mag: Vec<f32>,
+    ang: Vec<f32>,
+    edge: Vec<u8>,
+    sw: usize,
+    sh: usize,
+}
+
+/// 3x3 binomial blur (sigma about 0.85 px) of the working image, edges clamped.
+fn blur3(work: &ColorWork) -> ColorWork {
+    let (sw, sh) = (work.sw, work.sh);
+    let mut out = vec![0f32; work.rgb.len()];
+    if sw > 0 {
+        rows_mut!(&mut out, 3 * sw).enumerate().for_each(|(y, row)| {
+            let ys = [y.saturating_sub(1), y, (y + 1).min(sh - 1)];
+            for x in 0..sw {
+                let xs = [x.saturating_sub(1), x, (x + 1).min(sw - 1)];
+                for c in 0..3 {
+                    let mut v = 0f32;
+                    for (iy, &yy) in ys.iter().enumerate() {
+                        for (ix, &xx) in xs.iter().enumerate() {
+                            let wgt = [1.0, 2.0, 1.0][iy] * [1.0, 2.0, 1.0][ix];
+                            v += wgt * work.rgb[(yy * sw + xx) * 3 + c];
+                        }
+                    }
+                    row[3 * x + c] = v / 16.0;
+                }
+            }
+        });
+    }
+    ColorWork { rgb: out, sw, sh }
+}
+
+fn gradient(work: &ColorWork) -> Gradient {
+    let work = &blur3(work);
+    let (sw, sh) = (work.sw, work.sh);
+    let n = sw * sh;
+    // Rows hold magnitude then angle, so rows are independent.
+    let mut ma = vec![0f32; 2 * n];
+    if sw >= 3 && sh >= 3 {
+        rows_mut!(&mut ma, 2 * sw).enumerate().for_each(|(y, row)| {
+            if y == 0 || y + 1 >= sh {
+                return;
+            }
+            let px = |x: usize, y: usize, c: usize| work.rgb[(y * sw + x) * 3 + c];
+            for x in 1..sw - 1 {
+                let (mut jxx, mut jxy, mut jyy) = (0f32, 0f32, 0f32);
+                for c in 0..3 {
+                    let gx = (px(x + 1, y - 1, c) + 2.0 * px(x + 1, y, c) + px(x + 1, y + 1, c)
+                        - px(x - 1, y - 1, c) - 2.0 * px(x - 1, y, c) - px(x - 1, y + 1, c)) / 8.0;
+                    let gy = (px(x - 1, y + 1, c) + 2.0 * px(x, y + 1, c) + px(x + 1, y + 1, c)
+                        - px(x - 1, y - 1, c) - 2.0 * px(x, y - 1, c) - px(x + 1, y - 1, c)) / 8.0;
+                    jxx += gx * gx;
+                    jxy += gx * gy;
+                    jyy += gy * gy;
+                }
+                let tr = jxx + jyy;
+                let disc = ((jxx - jyy) * (jxx - jyy) + 4.0 * jxy * jxy).sqrt();
+                row[x] = (0.5 * (tr + disc)).max(0.0).sqrt();
+                let a = 0.5 * (2.0 * jxy as f64).atan2((jxx - jyy) as f64);
+                row[sw + x] = a.rem_euclid(std::f64::consts::PI) as f32;
+            }
+        });
+    }
+    let mut mag = Vec::with_capacity(n);
+    let mut ang = Vec::with_capacity(n);
+    for row in ma.chunks(2 * sw.max(1)).take(sh) {
+        mag.extend_from_slice(&row[..sw]);
+        ang.extend_from_slice(&row[sw..2 * sw]);
+    }
+    // Non-maximum suppression along the gradient direction (nearest of 8 neighbours).
+    let mut edge = vec![0u8; n];
+    for y in 1..sh.saturating_sub(1) {
+        for x in 1..sw - 1 {
+            let i = y * sw + x;
+            let m = mag[i];
+            if m < EDGE_MIN_GRADIENT {
+                continue;
+            }
+            let a = ang[i] as f64;
+            let (dx, dy) = (a.cos().round() as i64, a.sin().round() as i64);
+            let j = ((y as i64 + dy) * sw as i64 + x as i64 + dx) as usize;
+            let k = ((y as i64 - dy) * sw as i64 + x as i64 - dx) as usize;
+            if m >= mag[j] && m > mag[k] {
+                edge[i] = 1;
+            }
+        }
+    }
+    Gradient { mag, ang, edge, sw, sh }
+}
+
+/// A straight run of edge pixels: unit direction `(dx, dy)`, normal
+/// `(nx, ny)` with `nx x + ny y = c`, extent `[t0, t1]` along the direction.
+#[derive(Clone, Copy)]
+struct EdgeLine {
+    dx: f64,
+    dy: f64,
+    nx: f64,
+    ny: f64,
+    c: f64,
+    t0: f64,
+    t1: f64,
+    support: f64,
+}
+
+impl EdgeLine {
+    fn angle(&self) -> f64 {
+        self.dy.atan2(self.dx)
+    }
+    fn mid(&self) -> P {
+        let t = 0.5 * (self.t0 + self.t1);
+        P { x: self.nx * self.c + self.dx * t, y: self.ny * self.c + self.dy * t }
+    }
+    fn point(&self, t: f64) -> P {
+        P { x: self.nx * self.c + self.dx * t, y: self.ny * self.c + self.dy * t }
+    }
+}
+
+/// Line through a grown region: a weighted principal axis, refitted once to
+/// the pixels within 1.5 px of it (speckle that joined the region is
+/// dropped). The line must run across the region's gradient, be at least
+/// [`SEGMENT_MIN_LENGTH`] long, straight ([`SEGMENT_MAX_RMS`]) and dense (at
+/// least one kept pixel per 2 px of length).
+fn fit_region(g: &Gradient, region: &[u32], normal_angle: f64) -> Option<(EdgeLine, Vec<u32>)> {
+    let sw = g.sw;
+    let xy = |p: u32| (((p as usize) % sw) as f64 + 0.5, ((p as usize) / sw) as f64 + 0.5);
+    let axis = |pts: &[u32]| {
+        let (mut sw_, mut mx, mut my) = (0.0, 0.0, 0.0);
+        for &p in pts {
+            let ((x, y), wgt) = (xy(p), g.mag[p as usize] as f64);
+            sw_ += wgt;
+            mx += wgt * x;
+            my += wgt * y;
+        }
+        mx /= sw_;
+        my /= sw_;
+        let (mut sxx, mut sxy, mut syy) = (0.0, 0.0, 0.0);
+        for &p in pts {
+            let ((x, y), wgt) = (xy(p), g.mag[p as usize] as f64);
+            let (ex, ey) = (x - mx, y - my);
+            sxx += wgt * ex * ex;
+            sxy += wgt * ex * ey;
+            syy += wgt * ey * ey;
+        }
+        let th = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+        let (dx, dy) = (th.cos(), th.sin());
+        (th, dx, dy, -dy, dx, -dy * mx + dx * my)
+    };
+    let (_, _, _, nx, ny, c) = axis(region);
+    let kept: Vec<u32> = region.iter().copied().filter(|&p| {
+        let (x, y) = xy(p);
+        (nx * x + ny * y - c).abs() <= 1.5
+    }).collect();
+    if kept.len() < SEGMENT_MIN_PIXELS {
+        return None;
+    }
+    let (th, dx, dy, nx, ny, c) = axis(&kept);
+    if angle_diff(th, normal_angle + std::f64::consts::FRAC_PI_2) > 0.5 {
+        return None;
+    }
+    let (mut t0, mut t1, mut ss2) = (f64::INFINITY, f64::NEG_INFINITY, 0.0);
+    for &p in &kept {
+        let (x, y) = xy(p);
+        let t = dx * x + dy * y;
+        t0 = t0.min(t);
+        t1 = t1.max(t);
+        let r = nx * x + ny * y - c;
+        ss2 += r * r;
+    }
+    let len = t1 - t0 + 1.0;
+    if len < SEGMENT_MIN_LENGTH || (ss2 / kept.len() as f64).sqrt() > SEGMENT_MAX_RMS || (kept.len() as f64) < 0.5 * len {
+        return None;
+    }
+    Some((EdgeLine { dx, dy, nx, ny, c, t0: t0 - 0.5, t1: t1 + 0.5, support: kept.len() as f64 }, kept))
+}
+
+/// Line segments by region growing on the edge map (in the manner of LSD),
+/// merged into lines; the [`MAX_LINES`] with the most support.
+fn edge_lines(g: &Gradient) -> Vec<EdgeLine> {
+    let (sw, sh) = (g.sw, g.sh);
+    let mut order: Vec<u32> = (0..sw * sh).filter(|&i| g.edge[i] != 0).map(|i| i as u32).collect();
+    order.sort_by(|&a, &b| g.mag[b as usize].total_cmp(&g.mag[a as usize]).then(a.cmp(&b)));
+    let mut used = vec![false; sw * sh];
+    let mut segments: Vec<EdgeLine> = Vec::new();
+    let mut region: Vec<u32> = Vec::new();
+    for &seed in &order {
+        if used[seed as usize] {
+            continue;
+        }
+        used[seed as usize] = true;
+        region.clear();
+        region.push(seed);
+        let a0 = 2.0 * g.ang[seed as usize] as f64;
+        let (mut sc, mut ss) = (a0.cos(), a0.sin());
+        let mut head = 0;
+        while head < region.len() {
+            let p = region[head] as usize;
+            head += 1;
+            let (x, y) = ((p % sw) as i64, (p / sw) as i64);
+            let theta = 0.5 * ss.atan2(sc);
+            for (ox, oy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)] {
+                let (qx, qy) = (x + ox, y + oy);
+                if qx < 0 || qy < 0 || qx >= sw as i64 || qy >= sh as i64 {
+                    continue;
+                }
+                let q = (qy as usize) * sw + qx as usize;
+                if g.edge[q] == 0 || used[q] || angle_diff(g.ang[q] as f64, theta) > SEGMENT_ANGLE_TOL {
+                    continue;
+                }
+                used[q] = true;
+                region.push(q as u32);
+                let a = 2.0 * g.ang[q] as f64;
+                sc += a.cos();
+                ss += a.sin();
+            }
+        }
+        // Pixels of a region that gives no segment, or that the segment does not keep,
+        // are released for later regions (all but the seed, so every seed is tried once).
+        let normal_angle = 0.5 * ss.atan2(sc);
+        let fit = if region.len() >= SEGMENT_MIN_PIXELS { fit_region(g, &region, normal_angle) } else { None };
+        match fit {
+            Some((seg, kept)) => {
+                for &p in &region[1..] {
+                    used[p as usize] = false;
+                }
+                for &p in &kept {
+                    used[p as usize] = true;
+                }
+                segments.push(seg);
+            }
+            None => {
+                for &p in &region[1..] {
+                    used[p as usize] = false;
+                }
+            }
+        }
+    }
+    // Merge collinear segments, longest first.
+    segments.sort_by(|a, b| b.support.total_cmp(&a.support));
+    let mut lines: Vec<EdgeLine> = Vec::new();
+    for s in segments {
+        let (p0, p1) = (s.point(s.t0), s.point(s.t1));
+        // Collinear and contiguous: the gap between extents at most 8 px.
+        let host = lines.iter().position(|l| {
+            let (a, b) = (l.dx * p0.x + l.dy * p0.y, l.dx * p1.x + l.dy * p1.y);
+            let gap = 8.0;
+            angle_diff(l.angle(), s.angle()) < 0.05
+                && (l.nx * p0.x + l.ny * p0.y - l.c).abs() < 1.5
+                && (l.nx * p1.x + l.ny * p1.y - l.c).abs() < 1.5
+                && a.min(b) <= l.t1 + gap && a.max(b) >= l.t0 - gap
+        });
+        match host {
+            Some(i) => {
+                let l = &mut lines[i];
+                let (a, b) = (l.dx * p0.x + l.dy * p0.y, l.dx * p1.x + l.dy * p1.y);
+                l.t0 = l.t0.min(a.min(b));
+                l.t1 = l.t1.max(a.max(b));
+                l.support += s.support;
+            }
+            None if lines.len() < MAX_LINES_TOTAL => lines.push(s),
+            None => {}
+        }
+    }
+    lines.sort_by(|a, b| b.support.total_cmp(&a.support));
+    lines.truncate(MAX_LINES);
+    lines
+}
+
+fn line_intersection(a: &EdgeLine, b: &EdgeLine) -> Option<P> {
+    let det = a.nx * b.ny - a.ny * b.nx;
+    if det.abs() < 1e-6 {
+        return None;
+    }
+    Some(P { x: (a.c * b.ny - a.ny * b.c) / det, y: (a.nx * b.c - a.c * b.nx) / det })
+}
+
+/// Fraction of samples along the middle of edge a->b with an edge pixel
+/// within one pixel whose gradient is across the edge.
+fn edge_coverage(g: &Gradient, a: P, b: P) -> f64 {
+    let len = dist(a, b);
+    let (dx, dy) = ((b.x - a.x) / len, (b.y - a.y) / len);
+    let normal = dx.atan2(-dy).rem_euclid(std::f64::consts::PI);
+    let count = js::max([8.0, (0.76 * len).floor()]) as usize;
+    let mut hits = 0;
+    for s in 0..count {
+        let t = 0.12 + 0.76 * (s as f64 + 0.5) / count as f64;
+        let (px, py) = (a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+        let hit = [0.0, -1.0, 1.0].iter().any(|&o| {
+            let (x, y) = ((px - dy * o).floor(), (py + dx * o).floor());
+            if x < 0.0 || y < 0.0 || x >= g.sw as f64 || y >= g.sh as f64 {
+                return false;
+            }
+            let i = y as usize * g.sw + x as usize;
+            g.edge[i] != 0 && angle_diff(g.ang[i] as f64, normal) <= 0.35
+        });
+        if hit {
+            hits += 1;
+        }
+    }
+    hits as f64 / count as f64
+}
+
+#[derive(Clone, Copy)]
+struct QuadHypothesis {
+    quad: [P; 4],
+    score: f64,
+}
+
+/// Quadrilaterals from two pairs of roughly opposite lines whose edges are
+/// covered by edge pixels; best first, at most [`MAX_VERIFIED`].
+fn quad_hypotheses(g: &Gradient, lines: &[EdgeLine], aspect_range: (f64, f64)) -> Vec<QuadHypothesis> {
+    let (sw, sh) = (g.sw as f64, g.sh as f64);
+    let image_area = sw * sh;
+    let n = lines.len();
+    let mut pairs: Vec<(usize, usize)> = Vec::new();
+    for i in 0..n {
+        for j in i + 1..n {
+            let (a, b) = (&lines[i], &lines[j]);
+            if angle_diff(a.angle(), b.angle()) > 0.7 {
+                continue;
+            }
+            let (ma, mb) = (a.mid(), b.mid());
+            if (a.nx * mb.x + a.ny * mb.y - a.c).abs() < 10.0 || (b.nx * ma.x + b.ny * ma.y - b.c).abs() < 10.0 {
+                continue;
+            }
+            let (u0, u1) = (a.dx * b.point(b.t0).x + a.dy * b.point(b.t0).y, a.dx * b.point(b.t1).x + a.dy * b.point(b.t1).y);
+            if u0.max(u1).min(a.t1) - u0.min(u1).max(a.t0) <= 0.0 {
+                continue;
+            }
+            pairs.push((i, j));
+        }
+    }
+    let mean_angle = |p: (usize, usize)| {
+        let (a, b) = (lines[p.0].angle(), lines[p.1].angle());
+        let (c, s) = ((2.0 * a).cos() + (2.0 * b).cos(), (2.0 * a).sin() + (2.0 * b).sin());
+        0.5 * s.atan2(c)
+    };
+    let angles: Vec<f64> = pairs.iter().map(|&p| mean_angle(p)).collect();
+    let mut found: Vec<QuadHypothesis> = Vec::new();
+    for pa in 0..pairs.len() {
+        for pb in pa + 1..pairs.len() {
+            let ((a1, a2), (b1, b2)) = (pairs[pa], pairs[pb]);
+            if a1 == b1 || a1 == b2 || a2 == b1 || a2 == b2 || angle_diff(angles[pa], angles[pb]) < 0.7 {
+                continue;
+            }
+            let (la1, la2, lb1, lb2) = (&lines[a1], &lines[a2], &lines[b1], &lines[b2]);
+            let (Some(c0), Some(c1), Some(c2), Some(c3)) = (line_intersection(la1, lb1), line_intersection(lb1, la2),
+                                                             line_intersection(la2, lb2), line_intersection(lb2, la1))
+            else {
+                continue;
+            };
+            let q = [c0, c1, c2, c3];
+            if q.iter().any(|p| p.x < 2.0 || p.y < 2.0 || p.x > sw - 2.0 || p.y > sh - 2.0) {
+                continue;
+            }
+            if !corner_angles_ok(&q, 35.0) {
+                continue;
+            }
+            let area = signed_area(&q).abs();
+            if area < 0.015 * image_area || area > 0.6 * image_area {
+                continue;
+            }
+            let aspect = aspect_of(&q);
+            if aspect < aspect_range.0 || aspect > aspect_range.1 {
+                continue;
+            }
+            // Each line must lie along its side, not run far past the corners.
+            let sides = [(lb1, c0, c1), (la2, c1, c2), (lb2, c2, c3), (la1, c3, c0)];
+            let along = sides.iter().all(|&(l, s, e)| {
+                let len = dist(s, e);
+                if len < 12.0 {
+                    return false;
+                }
+                let (ux, uy) = ((e.x - s.x) / len, (e.y - s.y) / len);
+                let (p0, p1) = (l.point(l.t0), l.point(l.t1));
+                let u = |p: P| ((p.x - s.x) * ux + (p.y - s.y) * uy) / len;
+                let (s0, s1) = (u(p0).min(u(p1)), u(p0).max(u(p1)));
+                s0 >= -0.25 && s1 <= 1.25 && s1.min(1.0) - s0.max(0.0) >= 0.25
+            });
+            if !along {
+                continue;
+            }
+            let qc = clockwise(q);
+            let cov = [0, 1, 2, 3].map(|i| edge_coverage(g, qc[i], qc[(i + 1) % 4]));
+            let (min_cov, mean_cov) = (js::min(cov), cov.iter().sum::<f64>() / 4.0);
+            if min_cov < 0.4 || mean_cov < 0.6 {
+                continue;
+            }
+            // Coverage first; among equally covered outlines the larger (a printed pattern
+            // inside a card or note gives smaller ones).
+            let score = mean_cov * (0.5 + 0.5 * min_cov) + 0.1 * (area / image_area).sqrt();
+            found.push(QuadHypothesis { quad: qc, score });
+            if found.len() > 400 {
+                found.sort_by(|a, b| b.score.total_cmp(&a.score));
+                found.truncate(200);
+            }
+        }
+    }
+    found.sort_by(|a, b| b.score.total_cmp(&a.score));
+    // Drop near-duplicates (the same outline from slightly different lines).
+    let mut out: Vec<QuadHypothesis> = Vec::new();
+    for h in found {
+        let dup = out.iter().any(|o| (0..4).all(|i| (0..4).any(|j| dist(o.quad[j], h.quad[i]) < 2.0)));
+        if !dup {
+            out.push(h);
+            if out.len() >= MAX_VERIFIED {
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Median size (RGB distance) of the colour step across edge a->b on the
+/// working image, inside versus outside at 2.5 px.
+fn edge_step(work: &ColorWork, a: P, b: P) -> f64 {
+    let len = dist(a, b);
+    let (dx, dy) = ((b.x - a.x) / len, (b.y - a.y) / len);
+    let (nx, ny) = (-dy, dx);
+    let mut steps = Vec::with_capacity(24);
+    for s in 0..24 {
+        let t = 0.15 + 0.7 * (s as f64 + 0.5) / 24.0;
+        let (px, py) = (a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+        let i = work.bilinear(px + 2.5 * nx, py + 2.5 * ny);
+        let o = work.bilinear(px - 2.5 * nx, py - 2.5 * ny);
+        steps.push(js::hypot(&[i[0] - o[0], i[1] - o[1], i[2] - o[2]]));
+    }
+    sort_numbers(&mut steps);
+    steps[steps.len() >> 1]
+}
+
+/// Minimum score of a returned outline (edge coverage, inlier fraction and
+/// contrast, about 1 for a clean outline).
+const CARD_MIN_SCORE: f64 = 0.5;
+
+/// Minimum median colour step across an edge, in levels.
+const CARD_MIN_STEP: f64 = 10.0;
+
+/// Bilinear RGB at full resolution.
+fn rgb_at(rgb: &[u8], w: usize, h: usize, x: f64, y: f64) -> [f64; 3] {
+    let (mut fx, mut fy) = (x - 0.5, y - 0.5);
+    if fx < 0.0 { fx = 0.0 } else if fx > w as f64 - 1.001 { fx = w as f64 - 1.001 }
+    if fy < 0.0 { fy = 0.0 } else if fy > h as f64 - 1.001 { fy = h as f64 - 1.001 }
+    let (x0, y0) = (fx as usize, fy as usize);
+    let (ax, ay) = (fx - x0 as f64, fy - y0 as f64);
+    let i = (y0 * w + x0) * 3;
+    let j = i + 3 * w;
+    let v = |k: usize| rgb[k] as f64;
+    [0, 1, 2].map(|c| (v(i + c) * (1.0 - ax) + v(i + 3 + c) * ax) * (1.0 - ay) + (v(j + c) * (1.0 - ax) + v(j + 3 + c) * ax) * ay)
+}
+
+/// Mean colour on lines parallel to edge a->b, shifted outwards by
+/// `0.5 * j - 2` px for `j` in `0..n` (samples over the middle 70 % of the edge).
+fn parallel_profile(rgb: &[u8], w: usize, h: usize, a: P, b: P, n: usize) -> Vec<[f64; 3]> {
+    let len = dist(a, b);
+    let (dx, dy) = ((b.x - a.x) / len, (b.y - a.y) / len);
+    let (ox, oy) = (dy, -dx);
+    let count = js::max([16.0, js::min([48.0, (0.7 * len).floor()])]) as usize;
+    (0..n).map(|j| {
+        let d = 0.5 * j as f64 - 2.0;
+        let mut m = [0.0; 3];
+        for s in 0..count {
+            let t = 0.15 + 0.7 * (s as f64 + 0.5) / count as f64;
+            let c = rgb_at(rgb, w, h, a.x + (b.x - a.x) * t + ox * d, a.y + (b.y - a.y) * t + oy * d);
+            for k in 0..3 {
+                m[k] += c[k] / count as f64;
+            }
+        }
+        m
+    }).collect()
+}
+
+/// Outer edge: minimum colour gradient (levels per px) of the edge-averaged profile.
+const OUTER_MIN_GRADIENT: f64 = 6.0;
+
+/// The outer edge found at offset `d` (gradient peak `peak`) of edge a->b,
+/// located on six stretches of the edge separately (so it need not be
+/// exactly parallel) and fitted with a line: each stretch's averaged profile
+/// must peak within 1.5 px of `d` at no less than half `peak`, and the six
+/// points must lie within 0.7 px RMS of the line.
+fn outer_edge_line(rgb: &[u8], w: usize, h: usize, a: P, b: P, d: f64, peak: f64) -> Option<Line> {
+    let len = dist(a, b);
+    let (dx, dy) = ((b.x - a.x) / len, (b.y - a.y) / len);
+    let (ox, oy) = (dy, -dx);
+    let mut pts = Vec::with_capacity(6);
+    for c in 0..6 {
+        let (t0, t1) = (0.15 + 0.7 * c as f64 / 6.0, 0.15 + 0.7 * (c + 1) as f64 / 6.0);
+        let count = js::max([4.0, js::min([24.0, (len * (t1 - t0)).floor()])]) as usize;
+        // Offsets d - 2.5 .. d + 2.5 in 0.25 px steps.
+        let prof: Vec<[f64; 3]> = (0..21).map(|j| {
+            let o = d - 2.5 + 0.25 * j as f64;
+            let mut m = [0.0; 3];
+            for s in 0..count {
+                let t = t0 + (t1 - t0) * (s as f64 + 0.5) / count as f64;
+                let c = rgb_at(rgb, w, h, a.x + (b.x - a.x) * t + ox * o, a.y + (b.y - a.y) * t + oy * o);
+                for k in 0..3 {
+                    m[k] += c[k] / count as f64;
+                }
+            }
+            m
+        }).collect();
+        let g = |j: usize| js::hypot(&[prof[j + 2][0] - prof[j - 2][0], prof[j + 2][1] - prof[j - 2][1], prof[j + 2][2] - prof[j - 2][2]]);
+        let (mut best, mut bj) = (f64::NEG_INFINITY, 0);
+        for j in 4..=16 {
+            let v = g(j);
+            if v > best {
+                best = v;
+                bj = j;
+            }
+        }
+        if best < 0.5 * peak || bj <= 4 || bj >= 16 {
+            return None;
+        }
+        let (gm, g0, gp) = (g(bj - 1), best, g(bj + 1));
+        let den = gm - 2.0 * g0 + gp;
+        let off = if den < 0.0 { js::max([-1.0, js::min([1.0, 0.5 * (gm - gp) / den])]) } else { 0.0 };
+        let o = d - 2.5 + 0.25 * (bj as f64 + off);
+        let t = 0.5 * (t0 + t1);
+        pts.push(EdgePoint { x: a.x + (b.x - a.x) * t + ox * o, y: a.y + (b.y - a.y) * t + oy * o, w: best });
+    }
+    let line = fit_line(&pts);
+    let ss: f64 = pts.iter().map(|p| (line.nx * p.x + line.ny * p.y - line.c).powi(2)).sum();
+    ((ss / pts.len() as f64).sqrt() <= 0.7).then_some(line)
+}
+
+/// Move each refined edge out to the outermost separate edge within 8 % of
+/// the adjacent sides' length: a banknote's printed border band (or a printed
+/// frame on a card) lies inside its true edge. The colour is averaged along
+/// lines parallel to the edge (texture that is not a parallel straight edge
+/// averages out) and its gradient profiled outwards; an outer edge is a peak
+/// of at least [`OUTER_MIN_GRADIENT`], separated from the current edge by a
+/// valley under 70 % of its height, and sharp and alone: the gradient from
+/// 3 px further out to the end of the profile (at least 8 px beyond the
+/// search range) stays under a third of its height (a soft shadow is not
+/// sharp; speckled or grained backgrounds do not stay quiet). It is then refined to a straight
+/// edge parallel to the current one.
+fn push_edges_outward(rgb: &[u8], w: usize, h: usize, quad: [P; 4], fits: &[EdgeFit]) -> Option<[P; 4]> {
+    let mut lines: Vec<Line> = fits.iter().map(|f| f.line).collect();
+    for i in 0..4 {
+        let (a, b) = (quad[i], quad[(i + 1) % 4]);
+        let adjacent = 0.5 * (dist(quad[(i + 3) % 4], a) + dist(b, quad[(i + 2) % 4]));
+        let reach = 0.17 * adjacent;
+        if reach < 2.0 {
+            continue;
+        }
+        // Index j is offset 0.5 j - 2 px; the gradient at j spans j-1..j+1 (1 px).
+        let n = (2.0 * (reach + 10.0)).ceil() as usize + 1;
+        let prof = parallel_profile(rgb, w, h, a, b, n);
+        let mut g = vec![0.0; n];
+        for j in 1..n - 1 {
+            g[j] = js::hypot(&[prof[j + 1][0] - prof[j - 1][0], prof[j + 1][1] - prof[j - 1][1], prof[j + 1][2] - prof[j - 1][2]]);
+        }
+        let idx = |d: f64| (2.0 * (d + 2.0)).round() as usize;
+        let base = lines[i];
+        let mut j = idx(reach).min(n - 9);
+        while j > idx(1.5) {
+            let v = g[j];
+            let peak = v >= OUTER_MIN_GRADIENT && v >= g[j - 1] && v > g[j + 1]
+                && g[j + 6] < v / 3.0
+                && g[j + 6..n - 1].iter().all(|&x| x < v / 3.0);
+            let valley = (idx(0.0)..j).map(|k| g[k]).fold(f64::INFINITY, f64::min);
+            if peak && valley < 0.7 * v {
+                let d = 0.5 * j as f64 - 2.0;
+                if let Some(l) = outer_edge_line(rgb, w, h, a, b, d, v) {
+                    let parallel = (l.nx * base.nx + l.ny * base.ny).abs() >= (2.0f64).to_radians().cos();
+                    if parallel {
+                        lines[i] = l;
+                        break;
+                    }
+                }
+            }
+            j -= 1;
+        }
+    }
+    let mut corners = [P { x: 0.0, y: 0.0 }; 4];
+    for i in 0..4 {
+        let p = intersect(lines[(i + 3) % 4], lines[i])?;
+        if !p.x.is_finite() || !p.y.is_finite() {
+            return None;
+        }
+        corners[i] = p;
+    }
+    Some(corners)
+}
+
+/// Every edge of a final outline is sharp on its outer side: on the colour
+/// profile averaged along the edge, the gradient 3.5-5 px outside is under
+/// 55 % of its peak within 1 px of the edge (for a Gaussian-blurred step that
+/// is a blur sigma under about 3.2 px). A soft shadow's boundary, which can
+/// be fitted as a straight edge just outside the reference, is not.
+fn edges_sharp(rgb: &[u8], w: usize, h: usize, quad: &[P; 4]) -> bool {
+    (0..4).all(|i| {
+        let (a, b) = (quad[i], quad[(i + 1) % 4]);
+        let prof = parallel_profile(rgb, w, h, a, b, 19);
+        let g = |j: usize| js::hypot(&[prof[j + 1][0] - prof[j - 1][0], prof[j + 1][1] - prof[j - 1][1], prof[j + 1][2] - prof[j - 1][2]]);
+        // Index j is offset 0.5 j - 2: |d| <= 1 is j 2..=6, d in 3.5..=5 is j 11..=14.
+        let peak = (2..=6).map(g).fold(0.0, f64::max);
+        let outer = (11..=14).map(g).fold(0.0, f64::max);
+        peak > 0.0 && outer < 0.55 * peak
+    })
+}
+
+/// Fail-closed check of a final outline: beyond none of its edges (out to
+/// 17 % of the adjacent sides' length) is there another sharp edge parallel
+/// to it, even a weak one (a gradient peak of at least 2.5 levels per px,
+/// 12 % of the edge's own and 3 times the median gradient beyond the edge, halving within 3 px further out, and found at the
+/// same offset all along the edge by [`outer_edge_line`], which speckle is
+/// not). Such an edge means the outline may be a printed border inside the
+/// reference.
+fn outermost(rgb: &[u8], w: usize, h: usize, quad: &[P; 4]) -> bool {
+    (0..4).all(|i| {
+        let (a, b) = (quad[i], quad[(i + 1) % 4]);
+        let adjacent = 0.5 * (dist(quad[(i + 3) % 4], a) + dist(b, quad[(i + 2) % 4]));
+        let reach = js::max([3.0, 0.17 * adjacent]);
+        let n = (2.0 * (reach + 6.0)).ceil() as usize + 1;
+        let prof = parallel_profile(rgb, w, h, a, b, n);
+        let mut g = vec![0.0; n];
+        for j in 1..n - 1 {
+            g[j] = js::hypot(&[prof[j + 1][0] - prof[j - 1][0], prof[j + 1][1] - prof[j - 1][1], prof[j + 1][2] - prof[j - 1][2]]);
+        }
+        let idx = |d: f64| (2.0 * (d + 2.0)).round() as usize;
+        let edge = (idx(-1.0)..=idx(1.0)).map(|j| g[j]).fold(0.0, f64::max);
+        // The background's own level: the median gradient beyond the edge (speckle, grain).
+        let mut beyond: Vec<f64> = g[idx(2.5)..n - 1].to_vec();
+        sort_numbers(&mut beyond);
+        let noise = beyond[beyond.len() >> 1];
+        let floor = js::max([2.5, 0.12 * edge, 3.0 * noise]);
+        !(idx(2.5)..=idx(reach).min(n - 8)).any(|j| {
+            let v = g[j];
+            v >= floor && v >= g[j - 1] && v > g[j + 1] && g[j + 6] < 0.5 * v
+                && (idx(1.0)..j).any(|k| g[k] < 0.8 * v)
+                && outer_edge_line(rgb, w, h, a, b, 0.5 * j as f64 - 2.0, v).is_some()
+        })
+    })
+}
+
+/// The paper detector's `refine_edge` on colour, without a polarity: each
+/// sample line is averaged over +-3 px along the edge, and the edge across it
+/// is where the RGB distance between the mean colours 0.5-2 px to either side
+/// peaks (box windows, so speckle averages out). A printed face whose colours
+/// alternate along the edge (stripes, a chip, embossing) still gives one edge.
+fn refine_edge_color(rgb: &[u8], w: usize, h: usize, a: P, b: P, radius: f64, end_margin: f64) -> Option<EdgeFit> {
+    let (wf, hf) = (w as f64, h as f64);
+    let len = dist(a, b);
+    let (dx, dy) = ((b.x - a.x) / len, (b.y - a.y) / len);
+    let (nx, ny) = (-dy, dx);
+    let count = js::max([12.0, js::min([160.0, js_round(len / 4.0)])]);
+    let step = 0.5;
+    let ns = js_round(radius / step) as i64;
+    // Profile from -ns - 5 to ns + 5 half-pixel steps; index = k + ns + 5.
+    let pad = 5i64;
+    let mut profile = vec![[0f64; 3]; (2 * (ns + pad) + 1) as usize];
+    let mut found: Vec<EdgePoint> = Vec::new();
+    let margin = js::max([end_margin * len, radius + 2.0]);
+    for s in 0..count as usize {
+        let t = margin + (len - 2.0 * margin) * (s as f64 + 0.5) / count;
+        let (px, py) = (a.x + dx * t, a.y + dy * t);
+        for k in -ns - pad..=ns + pad {
+            let o = k as f64 * step;
+            let mut v = [0.0; 3];
+            for tt in [-3.0, -1.5, 0.0, 1.5, 3.0] {
+                let c = rgb_at(rgb, w, h, px + nx * o + dx * tt, py + ny * o + dy * tt);
+                for ch in 0..3 {
+                    v[ch] += c[ch] / 5.0;
+                }
+            }
+            profile[(k + ns + pad) as usize] = v;
+        }
+        // Step at k: mean colour 0.5-2 px on one side against the other.
+        let step_at = |k: i64| {
+            let i = k + ns + pad;
+            let mut d = [0.0; 3];
+            for j in 1..=4 {
+                let (p, q) = (profile[(i + j) as usize], profile[(i - j) as usize]);
+                for ch in 0..3 {
+                    d[ch] += (p[ch] - q[ch]) / 4.0;
+                }
+            }
+            js::hypot(&d)
+        };
+        let (mut best_k, mut best) = (0i64, f64::NEG_INFINITY);
+        for k in -ns..=ns {
+            let d = step_at(k);
+            if d > best {
+                best = d;
+                best_k = k;
+            }
+        }
+        if best_k <= -ns || best_k >= ns || best <= 0.0 {
+            continue;
+        }
+        let (dm, d0, dp) = (step_at(best_k - 1), best, step_at(best_k + 1));
+        let den = dm - 2.0 * d0 + dp;
+        let off = if den < 0.0 { js::max([-1.0, js::min([1.0, 0.5 * (dm - dp) / den])]) } else { 0.0 };
+        let o = (best_k as f64 + off) * step;
+        let (x, y) = (px + nx * o, py + ny * o);
+        if x < 0.0 || y < 0.0 || x > wf || y > hf {
+            continue;
+        }
+        found.push(EdgePoint { x, y, w: best });
+    }
+    if found.len() < 8 {
+        return None;
+    }
+    let residual = |line: &Line, p: &EdgePoint| line.nx * p.x + line.ny * p.y - line.c;
+    let mut pts = found.clone();
+    let mut line = fit_line(&pts);
+    for _ in 0..4 {
+        let res: Vec<f64> = found.iter().map(|p| residual(&line, p).abs()).collect();
+        let mut sorted = res.clone();
+        sort_numbers(&mut sorted);
+        let mad = sorted[sorted.len() >> 1] * 1.4826;
+        let thr = js::max([0.6, 2.5 * mad]);
+        pts = found.iter().zip(&res).filter(|(_, &r)| r <= thr).map(|(p, _)| *p).collect();
+        if pts.len() < 8 {
+            return None;
+        }
+        line = fit_line(&pts);
+    }
+    let mut ss = 0.0;
+    for p in &pts {
+        let r = residual(&line, p);
+        ss += r * r;
+    }
+    Some(EdgeFit { line, inlier_fraction: pts.len() as f64 / count, rms: (ss / pts.len() as f64).sqrt() })
+}
+
+struct Accepted {
+    detection: Detection,
+    matched: ReferenceMatch,
+    area: f64,
+}
+
+/// Find an ID-1 card or a US banknote (of `allowed`, which must be a subset of
+/// [`CARD_BILL_REFERENCES`]) with the camera intrinsics (required; cards and
+/// banknotes are never matched without them): straight edges on a
+/// colour-gradient map at two scales, quads from pairs of opposite lines,
+/// edges refined at full resolution on colour without a polarity (skipping
+/// the rounded corners) and moved out past a printed border, sharp-edge and
+/// outermost checks, a minimum score, then the metric shape decided by
+/// [`match_reference_among`] with [`CARD_INTRINSICS_TOLERANCE`]. Only an
+/// outline whose shape matches an allowed reference is returned; of nested
+/// matching outlines the outer one. `Ok(None)` when nothing convincing is found.
+pub fn detect_card_or_banknote(rgb: &[u8], width: u32, height: u32, intrinsics: &CameraIntrinsics,
+                               allowed: &[Reference]) -> Result<Option<(Detection, ReferenceMatch)>, ReferenceError> {
+    check_image(rgb, width, height, limits::REFERENCE_MAX_EDGE)?;
+    if allowed.is_empty() || !allowed.iter().all(|&r| is_card_bill(r)) {
+        return err("the card detector decides only between id1_card and us_banknote");
+    }
+    intrinsics_for(intrinsics, width, height)?;
+    let intrinsics = Some(intrinsics);
+    let (w, h) = (width as usize, height as usize);
+    let k = js::max([1.0, (js::max([w as f64, h as f64]) / EDGE_MAX_SIDE).ceil()]) as usize;
+    let lo = allowed.iter().map(|r| r.aspect()).fold(f64::INFINITY, f64::min);
+    let hi = allowed.iter().map(|r| r.aspect()).fold(0.0, f64::max);
+    // Two scales: the working image, and half of it (heavy speckle or grain averages out there).
+    // Hypotheses carry full-resolution corners and the colour steps measured at their scale.
+    let mut hypotheses: Vec<(QuadHypothesis, [f64; 4], f64)> = Vec::new();
+    for ks in [k, 2 * k] {
+        let work = downscale_rgb(rgb, w, h, ks);
+        if work.sw < 16 || work.sh < 16 {
+            continue;
+        }
+        let g = gradient(&work);
+        let lines = edge_lines(&g);
+        let found = quad_hypotheses(&g, &lines, (lo / 1.5, hi * 1.4));
+        let kf = ks as f64;
+        for hyp in found {
+            let steps = [0, 1, 2, 3].map(|i| edge_step(&work, hyp.quad[i], hyp.quad[(i + 1) % 4]));
+            hypotheses.push((QuadHypothesis { quad: hyp.quad.map(|p| P { x: p.x * kf, y: p.y * kf }), score: hyp.score }, steps, kf));
+        }
+    }
+    hypotheses.sort_by(|a, b| b.0.score.total_cmp(&a.0.score));
+    let tol = 2.0 * k as f64;
+    let mut distinct: Vec<(QuadHypothesis, [f64; 4], f64)> = Vec::new();
+    for h in hypotheses {
+        if !distinct.iter().any(|o| (0..4).all(|i| (0..4).any(|j| dist(o.0.quad[j], h.0.quad[i]) < tol))) {
+            distinct.push(h);
+            if distinct.len() >= MAX_VERIFIED {
+                break;
+            }
+        }
+    }
+    let mut accepted: Vec<Accepted> = Vec::new();
+    for (hyp, steps, kf) in &distinct {
+        let (steps, kf) = (*steps, *kf);
+        // Once an outline is accepted, only a larger one around it can still be chosen.
+        if let Some(first) = accepted.first() {
+            let area = signed_area(&hyp.quad).abs();
+            let c = first.detection.corners.iter().fold([0.0, 0.0], |s, p| [s[0] + p[0] / 4.0, s[1] + p[1] / 4.0]);
+            let q = hyp.quad.map(|p| [p.x, p.y]);
+            if area <= first.area || !inside_quad_tol(&q, c, 0.0) {
+                continue;
+            }
+        }
+        if js::min(steps) < CARD_MIN_STEP {
+            continue;
+        }
+        let coarse = hyp.quad;
+        let refine = |quad: &[P; 4], radius: f64| -> Option<([P; 4], Vec<EdgeFit>)> {
+            let mut fits = Vec::with_capacity(4);
+            for i in 0..4 {
+                fits.push(refine_edge_color(rgb, w, h, quad[i], quad[(i + 1) % 4], radius, CARD_END_MARGIN)?);
+            }
+            let mut corners = [P { x: 0.0, y: 0.0 }; 4];
+            for i in 0..4 {
+                let p = intersect(fits[(i + 3) % 4].line, fits[i].line)?;
+                if !p.x.is_finite() || !p.y.is_finite() {
+                    return None;
+                }
+                corners[i] = p;
+            }
+            Some((corners, fits))
+        };
+        let Some((c1, _)) = refine(&coarse, js::max([4.0, 2.0 * kf + 3.0])) else { continue };
+        let Some((quad, fits)) = refine(&c1, 3.0) else { continue };
+        let shift = js::max((0..4).map(|i| dist(quad[i], coarse[i])));
+        let valid = fits.iter().all(|e| e.inlier_fraction >= 0.6 && e.rms <= 1.0)
+            && shift <= js::max([6.0, 3.0 * kf])
+            && corner_angles_ok(&quad, 35.0)
+            && quad.iter().all(|p| p.x >= 1.0 && p.y >= 1.0 && p.x <= w as f64 - 1.0 && p.y <= h as f64 - 1.0);
+        if !valid {
+            continue;
+        }
+        let Some(quad) = push_edges_outward(rgb, w, h, quad, &fits) else { continue };
+        if !(corner_angles_ok(&quad, 35.0)
+            && quad.iter().all(|p| p.x >= 1.0 && p.y >= 1.0 && p.x <= w as f64 - 1.0 && p.y <= h as f64 - 1.0)) {
+            continue;
+        }
+        if !edges_sharp(rgb, w, h, &quad) {
+            continue;
+        }
+        if !outermost(rgb, w, h, &quad) {
+            continue;
+        }
+        let inlier = js::min(fits.iter().map(|e| e.inlier_fraction));
+        let score = hyp.score * js::min([1.0, inlier / 0.8]) * js::min([1.0, js::min(steps) / 30.0]).sqrt();
+        let detection = finish(quad, score, aspect_of(&quad), w, h);
+        if score < CARD_MIN_SCORE {
+            continue;
+        }
+        if let Ok(matched) = match_reference_among(&detection, intrinsics, allowed)? {
+            let qd = detection.corners.map(|[x, y]| P { x, y });
+            accepted.push(Accepted { area: signed_area(&qd).abs(), detection, matched });
+        }
+    }
+    if accepted.is_empty() {
+        return Ok(None);
+    }
+    // Hypotheses are in score order: the first is the best. Prefer an outline of the
+    // same reference that contains it (the note's edge rather than its printed border).
+    let best = &accepted[0];
+    let mut pick = 0;
+    for (i, a) in accepted.iter().enumerate().skip(1) {
+        if a.matched.reference == best.matched.reference && a.area > accepted[pick].area && a.area <= 1.6 * best.area
+            && best.detection.corners.iter().all(|&p| inside_quad_tol(&a.detection.corners, p, 1.0)) {
+            pick = i;
+        }
+    }
+    let a = accepted.swap_remove(pick);
+    Ok(Some((a.detection, a.matched)))
+}
+
+/// The point is inside the clockwise quad or within `tol` of it.
+fn inside_quad_tol(q: &[[f64; 2]; 4], p: [f64; 2], tol: f64) -> bool {
+    let quad = clockwise(q.map(|[x, y]| P { x, y }));
+    (0..4).all(|i| {
+        let (a, b) = (quad[i], quad[(i + 1) % 4]);
+        let len = dist(a, b);
+        // Inward normal of a clockwise (y-down) quad is (-dy, dx).
+        let (nx, ny) = (-(b.y - a.y) / len, (b.x - a.x) / len);
+        (p[0] - a.x) * nx + (p[1] - a.y) * ny >= -tol
+    })
+}
+
 // ================================================================ no-tap entry
 
 /// Options for [`detect_reference`] (the `options_json` of
@@ -1503,7 +2475,8 @@ pub struct ReferenceRequest {
     /// `"diamond-mobile"` limits the image to 1024 px on its longest side.
     pub profile: Option<Profile>,
     pub intrinsics: Option<CameraIntrinsics>,
-    /// References to decide between; default: all paper sizes.
+    /// References to decide between; default: all paper sizes. Either paper
+    /// sizes only, or `id1_card` / `us_banknote` only (the card detector).
     pub references: Option<Vec<Reference>>,
     /// Detector options (JavaScript names); default: the JS defaults.
     pub detector: Option<DetectOptions>,
@@ -1611,6 +2584,28 @@ pub fn detect_reference(rgb: &[u8], width: u32, height: u32, request: &Reference
     check_allowed(allowed)?;
     if let Some(k) = &request.intrinsics {
         intrinsics_for(k, width, height)?;
+    }
+    let cards = allowed.iter().filter(|&&r| is_card_bill(r)).count();
+    if cards > 0 {
+        if cards != allowed.len() {
+            return err("references must be all paper sizes or all of id1_card / us_banknote, not a mix");
+        }
+        if request.tap.is_some() || request.detector.is_some() {
+            return err("tap and detector options apply to paper references only");
+        }
+        let Some(k) = &request.intrinsics else {
+            return Ok(ReferenceOutcome::NotFound { reason: CARD_NEEDS_INTRINSICS.into(), detection: None, refusal: None });
+        };
+        return Ok(match detect_card_or_banknote(rgb, width, height, k, allowed)? {
+            Some((detection, matched)) => {
+                let (w_mm, h_mm) = matched.reference.size_mm();
+                let corners: Vec<Point2> = matched.corners.iter().map(|&[x, y]| Point2 { x, y }).collect();
+                let calibration = quick::calibrate_rectangle(&corners, w_mm / 1000.0, h_mm / 1000.0)
+                    .map_err(|e| e.message().to_string());
+                ReferenceOutcome::Found(Box::new(ReferenceResult { detection, matched, calibration }))
+            }
+            None => ReferenceOutcome::NotFound { reason: "no card or banknote found".into(), detection: None, refusal: None },
+        });
     }
     let options = request.detector.unwrap_or_default();
     let found = match request.tap {
@@ -1756,11 +2751,48 @@ mod tests {
     }
 
     #[test]
-    fn cards_and_bills_are_not_matched_yet() {
-        let q = project(Reference::UsLetter.size_mm(), 880.0, SIZE, 0.0, 0.0, 0.0, 900.0);
-        let e = match_reference_among(&detection(q, SIZE), None, &[Reference::Id1Card]).unwrap_err();
-        assert!(e.0.contains("id1_card"));
+    fn cards_and_bills_match_and_business_cards_do_not() {
+        let k = intr(880.0, SIZE);
+        for (r, views) in [
+            (Reference::Id1Card, [(25.0, -10.0, 30.0), (-15.0, 30.0, 100.0), (35.0, 5.0, -60.0)]),
+            (Reference::UsBanknote, [(-20.0, 15.0, 10.0), (30.0, -20.0, 80.0), (5.0, 35.0, 170.0)]),
+        ] {
+            for (tilt, pan, roll) in views {
+                let q = project(r.size_mm(), 880.0, SIZE, tilt, pan, roll, 300.0);
+                let m = match_reference_among(&detection(q, SIZE), Some(&k), &CARD_BILL_REFERENCES).unwrap().unwrap();
+                assert_eq!((m.reference, m.method), (r, MatchMethod::Intrinsics));
+            }
+            // Without intrinsics even a frontal card or note is refused.
+            let q = project(r.size_mm(), 880.0, SIZE, 0.0, 0.0, 20.0, 400.0);
+            let no = match_reference_among(&detection(q, SIZE), None, &CARD_BILL_REFERENCES).unwrap().unwrap_err();
+            assert_eq!(no.reason, CARD_NEEDS_INTRINSICS);
+        }
+        // A business card (89 x 51 mm) and a book cover (1.5) are refused with intrinsics.
+        for size in [(51.0, 89.0), (152.0, 228.0)] {
+            let q = project(size, 880.0, SIZE, 20.0, 10.0, 15.0, 300.0 * size.0 / 51.0);
+            assert!(match_reference_among(&detection(q, SIZE), Some(&k), &CARD_BILL_REFERENCES).unwrap().is_err());
+        }
+        // A legal-shaped outline is not a card without intrinsics (it was within the old image-aspect tolerance).
+        let q = project(Reference::UsLegal.size_mm(), 880.0, SIZE, 0.0, 0.0, 0.0, 1200.0);
+        assert!(match_reference_among(&detection(q, SIZE), None, &[Reference::Id1Card]).unwrap().is_err());
         assert!(match_reference_among(&detection(q, SIZE), None, &[]).is_err());
+    }
+
+    #[test]
+    fn mixed_reference_sets_and_card_options_are_rejected() {
+        let px = vec![128u8; 64 * 48 * 3];
+        let mixed = ReferenceRequest { references: Some(vec![Reference::Id1Card, Reference::A4]), ..Default::default() };
+        assert!(detect_reference(&px, 64, 48, &mixed).unwrap_err().0.contains("mix"));
+        let tap = ReferenceRequest { references: Some(vec![Reference::Id1Card]), tap: Some(Tap { x: 5.0, y: 5.0 }),
+                                     ..Default::default() };
+        assert!(detect_reference(&px, 64, 48, &tap).is_err());
+        let cards = ReferenceRequest { references: Some(CARD_BILL_REFERENCES.to_vec()), ..Default::default() };
+        let out = detect_reference(&px, 64, 48, &cards).unwrap();
+        assert_eq!(out.to_json()["reason"], CARD_NEEDS_INTRINSICS);
+        let k = CameraIntrinsics { fx: 60.0, fy: 60.0, cx: 32.0, cy: 24.0, width: 64.0, height: 48.0 };
+        let with_k = ReferenceRequest { intrinsics: Some(k), ..cards };
+        assert_eq!(detect_reference(&px, 64, 48, &with_k).unwrap().to_json()["reason"], "no card or banknote found");
+        assert!(detect_card_or_banknote(&px, 64, 48, &k, &[Reference::A4]).is_err());
     }
 
     #[test]

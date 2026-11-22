@@ -164,7 +164,11 @@ pub unsafe extern "C" fn pm_quick(call_json: *const c_char) -> *mut c_char {
 /// `options_json` may be null or an object with optional members `profile`,
 /// `intrinsics` (`{fx, fy, cx, cy, width, height}`, scaled to the image when
 /// the raster differs in size only), `references` (allowed names, default
-/// `["us_letter", "a4", "us_legal"]`), `detector` (the JS detector options,
+/// `["us_letter", "a4", "us_legal"]`; `"id1_card"` and `"us_banknote"` select
+/// the edge-based card and banknote detector, `reference::detect_card_or_banknote`,
+/// and may not be mixed with paper sizes nor combined with `tap` or
+/// `detector`; without `intrinsics` they are always refused, with reason
+/// "card and banknote references need camera intrinsics"), `detector` (the JS detector options,
 /// including `rejectFramed`) and `tap` (`{"x", "y"}` in image coordinates,
 /// pixel `i` covering `[i, i+1]`; it must lie inside the image). With a tap the
 /// rectangle at that point is outlined (`reference::detect_paper_at`) instead
@@ -283,7 +287,15 @@ mod tests {
             assert!(out["error"].as_str().unwrap().contains("1024"), "{out}");
             let big = take(pm_detect_reference(px.as_ptr(), 4097 * 4097 * 3, 4097, 4097, std::ptr::null()));
             assert!(big["error"].as_str().unwrap().contains("4096"), "{big}");
-            for bad in [r#"{"references": ["id1_card"]}"#, r#"{"references": ["napkin"]}"#, r#"{"unknown": 1}"#,
+            let cards = CString::new(r#"{"references": ["id1_card", "us_banknote"]}"#).unwrap();
+            let none = take(pm_detect_reference(px.as_ptr(), px.len(), 64, 48, cards.as_ptr()));
+            assert!(none["ok"].is_null() && none["reason"] == "card and banknote references need camera intrinsics", "{none}");
+            let cards_k = CString::new(r#"{"references": ["id1_card"], "intrinsics": {"fx": 60, "fy": 60, "cx": 32, "cy": 24, "width": 64, "height": 48}}"#).unwrap();
+            let none = take(pm_detect_reference(px.as_ptr(), px.len(), 64, 48, cards_k.as_ptr()));
+            assert!(none["ok"].is_null() && none["reason"] == "no card or banknote found", "{none}");
+            for bad in [r#"{"references": ["id1_card", "a4"]}"#, r#"{"references": ["napkin"]}"#, r#"{"unknown": 1}"#,
+                        r#"{"references": ["us_banknote"], "tap": {"x": 5, "y": 5}}"#,
+                        r#"{"references": ["id1_card"], "detector": {"maxSide": 640}}"#,
                         r#"{"intrinsics": {"fx": 0, "fy": 0, "cx": 0, "cy": 0, "width": 64, "height": 48}}"#,
                         r#"{"detector": {"maxSide": 0}}"#, "[1]"] {
                 let text = CString::new(bad).unwrap();
