@@ -1028,8 +1028,8 @@ impl Request {
     /// names become `image` paths relative to the manifest; extra provenance
     /// fields are ignored here. The optional sensor fields are carried over:
     /// per frame `gravity_camera` and `depth_samples`, and at the top level
-    /// `planes` and `profile` (`"diamond-mobile"`), with the same validation
-    /// as a request.
+    /// `planes`, `profile` (`"diamond-mobile"`) and `reference` (a sheet or a
+    /// marker), with the same validation as a request.
     pub fn from_capture_manifest(m: &Value) -> Result<Request, InputError> {
         let fail = |msg: &str| Err(InputError(format!("capture manifest: {msg}")));
         let text = |k: &str| m.get(k).and_then(Value::as_str);
@@ -1074,8 +1074,17 @@ impl Request {
             Some(v) => Some(serde_json::from_value::<Vec<Plane>>(v.clone())
                 .map_err(|err| InputError(format!("capture manifest planes: {err}")))?),
         };
+        // Optional scale reference, the same shapes as a request's (sheet or marker).
+        let reference = match m.get("reference") {
+            None => None,
+            Some(v) => Some(serde_json::from_value::<ScaleReference>(v.clone())
+                .map_err(|err| InputError(format!("capture manifest reference: {err}")))?),
+        };
+        if let Some(r) = &reference {
+            r.validate().map_err(|e| InputError(format!("capture manifest reference: {e}")))?;
+        }
         let request = Request { schema_version: REQUEST_SCHEMA.into(), world_id: format!("capture:{session}"),
-                                options: None, reference: None, profile, planes, frames };
+                                options: None, reference, profile, planes, frames };
         request.validate_sensors().map_err(|e| InputError(format!("capture manifest: {e}")))?;
         Ok(request)
     }
@@ -1127,6 +1136,24 @@ mod tests {
         assert_eq!(r.world_id, "capture:s1");
         assert_eq!(r.frames[0].image.as_deref(), Some("frame-000.jpg"));
         assert_eq!(r.frames[0].intrinsics.width, 1280);
+    }
+
+    #[test]
+    fn capture_manifest_carries_the_scale_reference() {
+        let plain = Request::parse(&manifest("frame-000.jpg", "normal").to_string()).unwrap();
+        assert!(plain.reference.is_none());
+        let mut m = manifest("frame-000.jpg", "normal");
+        m["reference"] = json!({"kind": "sheet", "reference": "us_letter"});
+        let sheet = Request::parse(&m.to_string()).unwrap();
+        assert!(matches!(sheet.reference, Some(ScaleReference::Sheet(_))), "{:?}", sheet.reference);
+        m["reference"] = json!({"dictionary": "DICT_4X4_50", "marker_id": 3, "side_length_m": 0.1});
+        assert!(matches!(Request::parse(&m.to_string()).unwrap().reference, Some(ScaleReference::Marker(_))));
+        for bad in [json!({"kind": "sheet", "reference": "id1_card"}), json!({"kind": "sheet", "reference": "us_letter", "x": 1}),
+                    json!({"dictionary": "DICT_4X4_50", "marker_id": 99, "side_length_m": 0.1}), json!("us_letter")] {
+            m["reference"] = bad.clone();
+            let e = Request::parse(&m.to_string()).unwrap_err().to_string();
+            assert!(e.contains("capture manifest reference"), "{bad}: {e}");
+        }
     }
 
     #[test]
