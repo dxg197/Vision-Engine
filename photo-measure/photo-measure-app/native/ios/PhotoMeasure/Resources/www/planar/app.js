@@ -37,6 +37,14 @@
     const range = `${round(result.low / scale)}–${round(result.high / scale)}`;
     return {reliable, unit, value: `≈ ${round(v)}`, tag: `≈ ${round(v)} ${unit} (${range})`, detail: `Range ${range} ${unit} for ±${G.DEFAULT_TAP_SIGMA_PX} px tap error${state.cornersDetected ? ` and ±${DETECTED_CORNER_SIGMA_PX} px on the detected reference corners` : ''}`};
   }
+  // Metric beside US output units, e.g. "(41.2 cm)" or "(0.63 m²)".
+  function metricNote(value, power) {
+    const out = $('outputUnit').value;
+    if (!['in', 'ft'].includes(out) || !Number.isFinite(value)) return '';
+    const nf = d => new Intl.NumberFormat(undefined, {maximumFractionDigits: d});
+    if (power === 2) return `${nf(value < 1 ? 3 : 2).format(value)} m²`;
+    return value < 1 ? `${nf(1).format(value * 100)} cm` : `${nf(2).format(value)} m`;
+  }
   const lengthEstimate = result => estimate(result, result.length, 1);
   const areaEstimate = result => estimate(result, result.area, 2);
   const shape = (tag, attrs = {}, text) => { const el = document.createElementNS(NS, tag); for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, String(v)); if (text !== undefined) el.textContent = text; svg.appendChild(el); return el; };
@@ -201,7 +209,7 @@
       const item=document.createElement('div');item.className='measurement';
       const info=document.createElement('div');const name=document.createElement('p');name.className='name';name.textContent=`${title}${state.demo?' · practice':''}`;info.appendChild(name);
       const value=document.createElement('div');value.className='value';const notes=[];
-      try {if (!state.calibration) throw Error('Set a valid reference.');const result=compute();const e=describe(result);value.textContent=e.value;if(e.reliable||e.value.startsWith('≈')){const unit=document.createElement('small');unit.textContent=e.unit;value.appendChild(unit);}if(e.detail)notes.push(e.detail);if(result.extrapolated)notes.push('Outside reference · placement matters more');}
+      try {if (!state.calibration) throw Error('Set a valid reference.');const result=compute();const e=describe(result);value.textContent=e.value;if(e.reliable||e.value.startsWith('≈')){const unit=document.createElement('small');unit.textContent=e.unit;value.appendChild(unit);}if(e.value.startsWith('≈')){const mn=metricNote(result.length??result.area,result.length!==undefined?1:2);if(mn)notes.push(mn);}if(e.detail)notes.push(e.detail);if(result.extrapolated)notes.push('Outside reference · placement matters more');}
       catch (error) {value.textContent='—';notes.push(error.message);}
       info.appendChild(value);for(const note of notes){const context=document.createElement('div');context.className='context';context.textContent=note;info.appendChild(context);}
       const button=document.createElement('button');button.className='remove-button';button.textContent='×';button.setAttribute('aria-label',ariaLabel);button.addEventListener('click',()=>{remove();render();});item.append(info,button);list.appendChild(item);
