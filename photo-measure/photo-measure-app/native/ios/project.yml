@@ -29,7 +29,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.generativegeniuses.photomeasure
+        PRODUCT_BUNDLE_IDENTIFIER: com.generativegeniuses.photomeasureruler
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: PhotoMeasure/Info.plist
         GENERATE_INFOPLIST_FILE: NO
@@ -57,7 +57,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.generativegeniuses.photomeasure.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.generativegeniuses.photomeasureruler.tests
         TARGETED_DEVICE_FAMILY: "1"
 schemes:
   PhotoMeasure:

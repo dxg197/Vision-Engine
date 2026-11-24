@@ -9,7 +9,14 @@
 	<key>teamID</key>
 	<string>VR3PD8F7Y5</string>
 	<key>signingStyle</key>
-	<string>automatic</string>
+	<string>manual</string>
+	<key>signingCertificate</key>
+	<string>Apple Distribution</string>
+	<key>provisioningProfiles</key>
+	<dict>
+		<key>com.generativegeniuses.photomeasureruler</key>
+		<string>Photo Measure Ruler App Store</string>
+	</dict>
 	<key>uploadSymbols</key>
 	<true/>
 	<key>manageAppVersionAndBuildNumber</key>
