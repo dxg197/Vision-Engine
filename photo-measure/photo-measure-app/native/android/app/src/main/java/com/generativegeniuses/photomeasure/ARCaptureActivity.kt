@@ -169,7 +169,11 @@ class ARCaptureActivity : Activity() {
     private fun refreshControls() {
         instructions.text=when(mode) {
             "distance" -> "Aim the center cross at a detected physical surface, then Measure. Range is from the camera at that instant."
-            "box" -> if(pointCount<4) "Box point ${pointCount+1}/4: ${listOf("common corner","width endpoint","depth endpoint","height endpoint")[pointCount]}. All three edges share the first corner." else "Four box points captured. Finish or Undo to adjust."
+            "box" -> if(pointCount<4) "Box point ${pointCount+1}/4: ${listOf(
+                "put the cross where one bottom corner meets the floor or table",
+                "move along one bottom edge to the next corner (width)",
+                "go back to the first corner and along the other bottom edge to its corner (depth)",
+                "aim at the top of any marked corner, following its line up (height)")[pointCount]}." else "Four box points captured. Finish or Undo to adjust."
             "roomceiling" -> when {
                 ceilingHeight == null && !hasCeilingBase -> "Step 1: find the ceiling height. Point at the floor, then put the cross where a wall meets the floor at a clear spot and tap Add point."
                 ceilingHeight == null -> "Step 2: aim straight up that wall to where it meets the ceiling, then tap Add point."
@@ -241,6 +245,7 @@ class ARCaptureActivity : Activity() {
                         "add" -> {
                             if(!normal)report("Wait for normal tracking before adding a point.")
                             else if(mode=="roomceiling")addCeiling(frame)
+                            else if(mode=="box")addBox(frame)
                             else if((mode!="box" || anchors.size<4) && anchors.size<100) {
                                 val result=hit(frame)
                                 if(result==null)report("No detected surface at the cross. Move the phone and try again.")
@@ -278,6 +283,11 @@ class ARCaptureActivity : Activity() {
                     val c=ceilingCandidate(frame)
                     report(if(c!=null)"Ceiling height ${"%.1f".format(c/0.0254f)} in. Tap Add point to keep it." else "Aim straight up from the marked spot to where the wall meets the ceiling.")
                 }
+                if(mode=="box" && anchors.size==3 && frame.timestamp-lastLive>100_000_000L) {
+                    lastLive=frame.timestamp
+                    val c=heightCandidate(frame)
+                    report(if(c!=null)"Height ${"%.1f".format(c.first/0.0254f)} in, above corner ${c.second}. Tap Add point to keep it." else "Aim at the top of one of the marked corners: follow its line straight up.")
+                }
                 if(frame.timestamp-lastProjection>33_000_000L) {
                     lastProjection=frame.timestamp
                     frame.camera.getProjectionMatrix(projection,0,0.01f,1000f)
@@ -289,10 +299,84 @@ class ARCaptureActivity : Activity() {
                         Matrix.multiplyMV(clip,0,viewProjection,0,floatArrayOf(p.tx(),p.ty(),p.tz(),1f),0)
                         if(clip[3]<=0f)null else Pair(index+1,PointF((clip[0]/clip[3]+1)*width/2,(1-clip[1]/clip[3])*height/2))
                     }
-                    val hasSurface=normal && hit(frame)!=null
-                    overlay.post { overlay.points=points;overlay.hasSurface=hasSurface;overlay.invalidate() }
+                    val hasSurface=normal && (if(mode=="box") (if(anchors.size<3) boxFloorHit(frame)!=null else heightCandidate(frame)!=null) else hit(frame)!=null)
+                    // Box height: thin vertical guides above the three bottom corners.
+                    val guides=if(mode=="box" && anchors.size==3) anchors.mapNotNull { a ->
+                        val p=a.pose
+                        fun screen(y:Float):PointF? {val clip=FloatArray(4);Matrix.multiplyMV(clip,0,viewProjection,0,floatArrayOf(p.tx(),y,p.tz(),1f),0)
+                            return if(clip[3]<=0f)null else PointF((clip[0]/clip[3]+1)*width/2,(1-clip[1]/clip[3])*height/2)}
+                        val bottom=screen(p.ty()); val top=screen(p.ty()+1.5f)
+                        if(bottom!=null && top!=null)Pair(bottom,top) else null
+                    } else emptyList()
+                    overlay.post { overlay.points=points;overlay.guides=guides;overlay.hasSurface=hasSurface;overlay.invalidate() }
                 }
             } catch(error:Exception){fail("ar_failed",error.message ?: "AR capture failed. Start a new session.")}
+        }
+        /**
+         * Box corners without needing the box's own faces to be detected: the three bottom corners
+         * lie on the floor or table plane the box stands on (a large surface ARCore finds quickly),
+         * and the height is measured straight up a marked corner to where the cross ray passes closest.
+         */
+        private fun addBox(frame: Frame) {
+            val active=session ?: return
+            if(anchors.size<3) {
+                val p=boxFloorHit(frame) ?: run { report("Point at the floor or table the box stands on until the phone finds it, then aim at the corner where the box meets it."); return }
+                val first=anchors.firstOrNull()?.pose
+                if(first!=null && abs(p.ty()-first.ty())>0.03f){report("That point is not on the same surface as the first corner. Aim where the box meets the floor or table.");return}
+                val previous=anchors.lastOrNull()?.pose
+                if(previous!=null && distance(previous,p)<0.02){report("That point is too close to the previous one.");return}
+                anchors.add(active.createAnchor(p)); report("Corner ${anchors.size} placed.")
+            } else if(anchors.size==3) {
+                val c=heightCandidate(frame) ?: run { report("Aim at the top of one of the marked corners: follow its line straight up."); return }
+                // The capture format puts the height point above the first corner; the height is the same whichever corner's line was used.
+                val base=anchors[0].pose
+                anchors.add(active.createAnchor(Pose.makeTranslation(base.tx(),base.ty()+c.first,base.tz())))
+                report("Height ${"%.1f".format(c.first/0.0254f)} in. Finish, or Undo to aim again.")
+            }
+        }
+        /**
+         * Where the cross meets the surface the box stands on: an upward plane at least 5 cm below the
+         * camera (anywhere on its infinite extent, so corners hidden by the box edge still count).
+         * After the first corner, the plane at that corner's height is used directly.
+         */
+        private fun boxFloorHit(frame: Frame): Pose? {
+            val camY=frame.camera.pose.ty()
+            frame.hitTest(width/2f,height/2f).firstOrNull {
+                val plane=it.trackable as? Plane
+                plane!=null && plane.trackingState==TrackingState.TRACKING && plane.type==Plane.Type.HORIZONTAL_UPWARD_FACING && it.hitPose.ty()<camY-0.05f
+                    && (anchors.isEmpty() || abs(it.hitPose.ty()-anchors[0].pose.ty())<=0.03f)
+            }?.let { return Pose.makeTranslation(it.hitPose.tx(),it.hitPose.ty(),it.hitPose.tz()) }
+            val y=anchors.firstOrNull()?.pose?.ty() ?: session?.getAllTrackables(Plane::class.java)
+                ?.filter { it.trackingState==TrackingState.TRACKING && it.type==Plane.Type.HORIZONTAL_UPWARD_FACING && it.centerPose.ty()<camY-0.05f }
+                ?.minOfOrNull { it.centerPose.ty() } ?: return null
+            val (o,d)=centreRay(frame)
+            if(d[1]>=-0.02f)return null
+            val t=(y-o[1])/d[1]
+            if(t<=0f || t>=20f)return null
+            return Pose.makeTranslation(o[0]+t*d[0],y,o[2]+t*d[2])
+        }
+        /**
+         * Height from the cross: for each marked bottom corner, the point on its vertical line closest to
+         * the cross ray. Use the corner whose line the ray passes nearest, and only if it passes close.
+         * Returns the height and the corner number (1-3).
+         */
+        private fun heightCandidate(frame: Frame): Pair<Float,Int>? {
+            if(mode!="box" || anchors.size!=3)return null
+            val (o,d)=centreRay(frame)
+            var best: Triple<Float,Int,Float>?=null
+            anchors.forEachIndexed { i,a ->
+                val base=a.pose
+                val w=floatArrayOf(base.tx()-o[0],base.ty()-o[1],base.tz()-o[2])
+                val b=d[1]; val dd=w[1]; val e=d[0]*w[0]+d[1]*w[1]+d[2]*w[2]; val den=1-b*b
+                if(den<=1e-6f)return@forEachIndexed
+                val h=(b*e-dd)/den; val t=(e-b*dd)/den
+                if(h<=0.02f || t<=0f)return@forEachIndexed
+                val mx=base.tx()-(o[0]+t*d[0]); val my=base.ty()+h-(o[1]+t*d[1]); val mz=base.tz()-(o[2]+t*d[2])
+                val miss=sqrt(mx*mx+my*my+mz*mz)
+                if(miss>maxOf(0.04f,0.05f*t))return@forEachIndexed
+                if(best==null || miss<best!!.third)best=Triple(h,i+1,miss)
+            }
+            return best?.let { Pair(it.first,it.second) }
         }
         /** Ray through the screen centre: camera position and its forward axis. */
         private fun centreRay(frame: Frame): Pair<FloatArray, FloatArray> {
@@ -359,6 +443,7 @@ class ARCaptureActivity : Activity() {
     private class PointOverlay(activity:Activity):View(activity) {
         var points:List<Pair<Int,PointF>> = emptyList()
         var hasSurface=false
+        var guides:List<Pair<PointF,PointF>> = emptyList()
         private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas:Canvas) {
             super.onDraw(canvas)
@@ -367,6 +452,8 @@ class ARCaptureActivity : Activity() {
             paint.strokeWidth=2*d
             canvas.drawLine(width/2f-13*d,height/2f,width/2f+13*d,height/2f,paint)
             canvas.drawLine(width/2f,height/2f-13*d,width/2f,height/2f+13*d,paint)
+            paint.color=Color.argb(204,100,240,180);paint.strokeWidth=1.5f*d
+            for((bottom,top)in guides)canvas.drawLine(bottom.x,bottom.y,top.x,top.y,paint)
             for((index,p)in points){paint.color=Color.rgb(100,240,180);canvas.drawCircle(p.x,p.y,7*d,paint);paint.color=Color.WHITE;paint.textSize=18*resources.displayMetrics.scaledDensity;paint.setShadowLayer(2*d,0f,0f,Color.BLACK);canvas.drawText(index.toString(),p.x+10*d,p.y-10*d,paint);paint.clearShadowLayer()}
         }
     }

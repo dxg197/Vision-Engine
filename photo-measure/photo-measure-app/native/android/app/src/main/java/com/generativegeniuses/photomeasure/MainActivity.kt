@@ -101,6 +101,8 @@ class MainActivity : Activity() {
     }
 
     inner class NativeBridge {
+        /** Tells the web app this build has the ARCore sensor camera (photo, aim, live). */
+        @JavascriptInterface fun sensorCamera(): Boolean = true
         @JavascriptInterface fun capture(raw: String) {
             if (raw.length > 8192) return
             runOnUiThread {
@@ -108,9 +110,13 @@ class MainActivity : Activity() {
                 if (captureActive || pendingExport != null) { sendError("busy", "Finish the current native action first."); return@runOnUiThread }
                 try {
                     val mode = JSONObject(raw).getString("mode")
-                    require(mode in setOf("distance", "box", "room", "roomceiling", "scan"))
+                    require(mode in setOf("distance", "box", "room", "roomceiling", "scan", "photo", "aim", "live"))
                     captureActive = true
-                    val activity = if (mode == "scan") SpatialCaptureActivity::class.java else ARCaptureActivity::class.java
+                    val activity = when (mode) {
+                        "scan" -> SpatialCaptureActivity::class.java
+                        "photo", "aim", "live" -> SensorCameraActivity::class.java
+                        else -> ARCaptureActivity::class.java
+                    }
                     startActivityForResult(Intent(this@MainActivity, activity).putExtra("mode", mode), captureRequest)
                 } catch (_: Exception) { captureActive = false; sendError("invalid_capture", "Select distance, box, room, or 3D scan capture.") }
             }
@@ -143,7 +149,7 @@ class MainActivity : Activity() {
             fileRequest -> { chooser?.onReceiveValue(if (resultCode == RESULT_OK && data?.data != null) arrayOf(data.data!!) else null); chooser = null }
             captureRequest -> {
                 captureActive = false
-                val raw = data?.getStringExtra("capture")
+                val raw = if (data?.getBooleanExtra("held", false) == true) CaptureResultHolder.take() else data?.getStringExtra("capture")
                 if (raw != null) try { send(JSONObject(raw)) } catch (_: Exception) { sendError("invalid_capture", "Native capture data was invalid.") }
                 else sendError("cancelled", "Live capture was cancelled.")
             }
