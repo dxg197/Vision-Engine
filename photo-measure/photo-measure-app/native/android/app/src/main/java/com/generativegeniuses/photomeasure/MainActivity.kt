@@ -33,6 +33,7 @@ class MainActivity : Activity() {
     private val captureRequest = 21
     private val exportRequest = 22
     private val origin = "appassets.androidplatform.net"
+    private val externalLinks = setOf("https://play.google.com/store/apps/details?id=com.google.ar.core", "https://policies.google.com/privacy")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +64,14 @@ class MainActivity : Activity() {
         }
         web.addJavascriptInterface(NativeBridge(), "PhotoMeasureNative")
         web.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = !trusted(request.url)
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (trusted(request.url)) return false
+                // The ARCore notice's two links open outside the app; every other navigation stays blocked.
+                if (request.hasGesture() && request.url.toString() in externalLinks) {
+                    try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: Exception) {}
+                }
+                return true
+            }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 if (trusted(request.url)) return assets.shouldInterceptRequest(request.url)
                     ?: blocked("Missing local asset")
