@@ -19,6 +19,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.webkit.WebViewAssetLoader
+import com.google.ar.core.ArCoreApk
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -35,6 +36,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Start ARCore's availability check now so sensorCamera() has an answer when the page asks.
+        try { ArCoreApk.getInstance().checkAvailability(this) } catch (_: Exception) {}
         val root = FrameLayout(this)
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
@@ -102,7 +105,10 @@ class MainActivity : Activity() {
 
     inner class NativeBridge {
         /** Tells the web app this build has the ARCore sensor camera (photo, aim, live). */
-        @JavascriptInterface fun sensorCamera(): Boolean = true
+        @JavascriptInterface fun sensorCamera(): Boolean = try {
+            val availability = ArCoreApk.getInstance().checkAvailability(this@MainActivity)
+            availability.isSupported || availability.isTransient
+        } catch (_: Exception) { false }
         @JavascriptInterface fun capture(raw: String) {
             if (raw.length > 8192) return
             runOnUiThread {
@@ -118,7 +124,7 @@ class MainActivity : Activity() {
                         else -> ARCaptureActivity::class.java
                     }
                     startActivityForResult(Intent(this@MainActivity, activity).putExtra("mode", mode), captureRequest)
-                } catch (_: Exception) { captureActive = false; sendError("invalid_capture", "Select distance, box, room, or 3D scan capture.") }
+                } catch (_: Exception) { captureActive = false; sendError("invalid_capture", "That camera mode isn't available. Try again from the app.") }
             }
         }
         @JavascriptInterface fun saveFile(raw: String) {

@@ -30,7 +30,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
     signingConfigs {
         if (uploadSigning.getProperty("storeFile") != null) create("upload") {
-            storeFile = file(uploadSigning.getProperty("storeFile"))
+            storeFile = signingFile.parentFile.resolve(uploadSigning.getProperty("storeFile"))   // relative paths: next to the properties file
             storePassword = uploadSigning.getProperty("storePassword")
             keyAlias = uploadSigning.getProperty("keyAlias")
             keyPassword = uploadSigning.getProperty("keyPassword")

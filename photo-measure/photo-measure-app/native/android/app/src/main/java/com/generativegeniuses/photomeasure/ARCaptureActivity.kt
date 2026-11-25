@@ -61,6 +61,8 @@ class ARCaptureActivity : Activity() {
     private var pointCount = 0
     private var normalTracking = false
     private var lastTrackingText = ""
+    // Explicit messages stay visible this long before live readouts replace them.
+    @Volatile private var messageUntilNanos = 0L
     private lateinit var mode: String
     private val sessionId = UUID.randomUUID().toString()
     private val commands = ConcurrentLinkedQueue<String>()
@@ -165,7 +167,8 @@ class ARCaptureActivity : Activity() {
         runOnUiThread { if(!isDestroyed) { setResult(RESULT_OK,Intent().putExtra("capture",payload.toString())); finish() } }
     }
     private fun fail(code: String, message: String) = deliver(JSONObject().put("error",JSONObject().put("code",code).put("message",message)))
-    private fun report(message: String) { runOnUiThread { if(!completed)status.text=message } }
+    private fun report(message: String) { messageUntilNanos=System.nanoTime()+1_500_000_000L; runOnUiThread { if(!completed)status.text=message } }
+    private fun live(message: String) { if(System.nanoTime()>=messageUntilNanos) runOnUiThread { if(!completed)status.text=message } }
     private fun refreshControls() {
         instructions.text=when(mode) {
             "distance" -> "Aim the center cross at a detected physical surface, then Measure. Range is from the camera at that instant."
@@ -281,12 +284,12 @@ class ARCaptureActivity : Activity() {
                 if(mode=="roomceiling" && ceilingHeight==null && ceilingBase!=null && frame.timestamp-lastLive>100_000_000L) {
                     lastLive=frame.timestamp
                     val c=ceilingCandidate(frame)
-                    report(if(c!=null)"Ceiling height ${"%.1f".format(c/0.0254f)} in. Tap Add point to keep it." else "Aim straight up from the marked spot to where the wall meets the ceiling.")
+                    live(if(c!=null)"Ceiling height ${"%.1f".format(c/0.0254f)} in. Tap Add point to keep it." else "Aim straight up from the marked spot to where the wall meets the ceiling.")
                 }
                 if(mode=="box" && anchors.size==3 && frame.timestamp-lastLive>100_000_000L) {
                     lastLive=frame.timestamp
                     val c=heightCandidate(frame)
-                    report(if(c!=null)"Height ${"%.1f".format(c.first/0.0254f)} in, above corner ${c.second}. Tap Add point to keep it." else "Aim at the top of one of the marked corners: follow its line straight up.")
+                    live(if(c!=null)"Height ${"%.1f".format(c.first/0.0254f)} in, above corner ${c.second}. Tap Add point to keep it." else "Aim at the top of one of the marked corners: follow its line straight up.")
                 }
                 if(frame.timestamp-lastProjection>33_000_000L) {
                     lastProjection=frame.timestamp
@@ -323,9 +326,10 @@ class ARCaptureActivity : Activity() {
                 val p=boxFloorHit(frame) ?: run { report("Point at the floor or table the box stands on until the phone finds it, then aim at the corner where the box meets it."); return }
                 val first=anchors.firstOrNull()?.pose
                 if(first!=null && abs(p.ty()-first.ty())>0.03f){report("That point is not on the same surface as the first corner. Aim where the box meets the floor or table.");return}
-                val previous=anchors.lastOrNull()?.pose
-                if(previous!=null && distance(previous,p)<0.02){report("That point is too close to the previous one.");return}
-                anchors.add(active.createAnchor(p)); report("Corner ${anchors.size} placed.")
+                if(anchors.any { distance(it.pose,p)<0.02 }){report("That corner is too close to one you already marked.");return}
+                // All bottom corners share the first corner's height, so the edges stay level and square to the height edge.
+                val level=if(first!=null)Pose.makeTranslation(p.tx(),first.ty(),p.tz()) else p
+                anchors.add(active.createAnchor(level)); report("Corner ${anchors.size} placed.")
             } else if(anchors.size==3) {
                 val c=heightCandidate(frame) ?: run { report("Aim at the top of one of the marked corners: follow its line straight up."); return }
                 // The capture format puts the height point above the first corner; the height is the same whichever corner's line was used.
@@ -337,7 +341,7 @@ class ARCaptureActivity : Activity() {
         /**
          * Where the cross meets the surface the box stands on: an upward plane at least 5 cm below the
          * camera (anywhere on its infinite extent, so corners hidden by the box edge still count).
-         * After the first corner, the plane at that corner's height is used directly.
+         * After the first corner, a plane at that corner's height is extended past its detected area.
          */
         private fun boxFloorHit(frame: Frame): Pose? {
             val camY=frame.camera.pose.ty()
@@ -346,9 +350,8 @@ class ARCaptureActivity : Activity() {
                 plane!=null && plane.trackingState==TrackingState.TRACKING && plane.type==Plane.Type.HORIZONTAL_UPWARD_FACING && it.hitPose.ty()<camY-0.05f
                     && (anchors.isEmpty() || abs(it.hitPose.ty()-anchors[0].pose.ty())<=0.03f)
             }?.let { return Pose.makeTranslation(it.hitPose.tx(),it.hitPose.ty(),it.hitPose.tz()) }
-            val y=anchors.firstOrNull()?.pose?.ty() ?: session?.getAllTrackables(Plane::class.java)
-                ?.filter { it.trackingState==TrackingState.TRACKING && it.type==Plane.Type.HORIZONTAL_UPWARD_FACING && it.centerPose.ty()<camY-0.05f }
-                ?.minOfOrNull { it.centerPose.ty() } ?: return null
+            // No direct hit: only after the first corner, extend that corner's surface (never guess floor vs table).
+            val y=anchors.firstOrNull()?.pose?.ty() ?: return null
             val (o,d)=centreRay(frame)
             if(d[1]>=-0.02f)return null
             val t=(y-o[1])/d[1]

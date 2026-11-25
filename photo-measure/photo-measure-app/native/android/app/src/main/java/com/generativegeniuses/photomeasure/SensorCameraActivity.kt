@@ -77,6 +77,7 @@ class SensorCameraActivity : Activity() {
     @Volatile private var completed = false
     @Volatile private var renderReady = false
     @Volatile private var capturing = false
+    @Volatile private var worker: Thread? = null
     private var hadRunningSession = false
     private var installRequested = false
     private var permissionRequested = false
@@ -141,7 +142,7 @@ class SensorCameraActivity : Activity() {
             setOnClickListener { action() }
             buttons.addView(this, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(5), 0, dp(5), 0) })
         }
-        button("Cancel") { fail("cancelled", "The camera was closed.") }
+        button("Cancel") { if (!capturing) fail("cancelled", "The camera was closed.") }
         mark = button("Mark start") { commands.add("mark") }.apply { visibility = if (mode == "live") View.VISIBLE else View.GONE }
         shutter = button(when (mode) { "aim" -> "Measure"; "live" -> "Save"; else -> "Take photo" }) { commands.add("shutter") }
         root.addView(buttons, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
@@ -203,9 +204,13 @@ class SensorCameraActivity : Activity() {
         if (hadRunningSession && !completed && !capturing) fail("session_interrupted", "The camera stopped when the app went to the background.")
         super.onPause()
     }
-    override fun onDestroy() { session?.close(); session = null; super.onDestroy() }
+    override fun onDestroy() {
+        // The photo worker reads the camera image's buffers; let it finish before the session frees them.
+        worker?.let { try { it.join(5000) } catch (_: InterruptedException) {} }
+        session?.close(); session = null; super.onDestroy()
+    }
     @Deprecated("Handled explicitly for the native camera activity")
-    override fun onBackPressed() { fail("cancelled", "The camera was closed.") }
+    override fun onBackPressed() { if (!capturing) fail("cancelled", "The camera was closed.") }
 
     @Synchronized private fun deliver(payload: JSONObject) {
         if (completed) return
@@ -404,6 +409,9 @@ class SensorCameraActivity : Activity() {
                 if (den <= 1e-6f) return null
                 val s = (b * e - dd) / den; val t = (e - b * dd) / den
                 if (s <= 0f || t <= 0f) return null
+                // Only when the cross passes close to the object's vertical line, not beside it.
+                val mx = base[0] - (o[0] + t * r[0]); val my = base[1] + s - (o[1] + t * r[1]); val mz = base[2] - (o[2] + t * r[2])
+                if (sqrt(mx * mx + my * my + mz * mz) > maxOf(0.04f, 0.05f * t)) return null
                 return JSONObject().put("kind", "height").put("heightM", s.toDouble()).put("horizontalM", (markedHorizontalM ?: horizontal(base, cam)).toDouble())
             }
             val (hit, surface) = aimedPoint(frame, ray, floorY, cam) ?: return null
@@ -463,11 +471,11 @@ class SensorCameraActivity : Activity() {
             val image = try { frame.acquireCameraImage() } catch (_: Exception) { toast("The camera image wasn't ready. Try again."); return }
             capturing = true
             runOnUiThread { refreshControls() }
-            Thread {
+            worker = Thread {
                 val result = try { image.use { photoPayload(it, focal, principal, dims, up, tilt, height, normal) } }
                     catch (error: Exception) { JSONObject().put("error", JSONObject().put("code", "capture_failed").put("message", error.message ?: "The photo could not be encoded.")) }
                 deliver(result)
-            }.start()
+            }.also { it.start() }
         }
     }
 

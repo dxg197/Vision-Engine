@@ -179,7 +179,9 @@ final class SensorCameraViewController: UIViewController, ARSessionDelegate {
             let b = simd_dot(up, r), d = simd_dot(up, w), e = simd_dot(r, w), den = 1 - b * b
             if den > 1e-6 {
                 let s = (b * e - d) / den, t = (e - b * d) / den
-                if s > 0, t > 0 { liveValue = ["kind": "height", "heightM": Double(s), "horizontalM": Double(markedHorizontalM ?? horizontalTo(base))] }
+                // Only when the cross passes close to the object's vertical line, not beside it.
+                let miss = simd_distance(base + s * up, o + t * r)
+                if s > 0, t > 0, miss <= max(0.04, 0.05 * t) { liveValue = ["kind": "height", "heightM": Double(s), "horizontalM": Double(markedHorizontalM ?? horizontalTo(base))] }
             }
         } else if let (hit, surface) = aimedPoint(floorY: floorY, camera: cam) {
             if let start = marked { liveValue = ["kind": "floor-length", "lengthM": Double(simd_length(hit - start)), "surface": surface] }
