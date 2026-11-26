@@ -69,6 +69,7 @@ class SensorCameraActivity : Activity() {
     private lateinit var readout: TextView
     private lateinit var hint: TextView
     private lateinit var shutter: Button
+    private lateinit var cancel: Button
     private lateinit var mark: Button
     private lateinit var distanceTab: Button
     private lateinit var heightTab: Button
@@ -142,7 +143,7 @@ class SensorCameraActivity : Activity() {
             setOnClickListener { action() }
             buttons.addView(this, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(5), 0, dp(5), 0) })
         }
-        button("Cancel") { if (!capturing) fail("cancelled", "The camera was closed.") }
+        cancel = button("Cancel") { if (!capturing) fail("cancelled", "The camera was closed.") }
         mark = button("Mark start") { commands.add("mark") }.apply { visibility = if (mode == "live") View.VISIBLE else View.GONE }
         shutter = button(when (mode) { "aim" -> "Measure"; "live" -> "Save"; else -> "Take photo" }) { commands.add("shutter") }
         root.addView(buttons, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
@@ -162,7 +163,7 @@ class SensorCameraActivity : Activity() {
                     hint.postDelayed({ if (!isFinishing && !completed) startAR() }, 300)
                     return
                 }
-                if (!availability.isSupported) { fail("ar_unavailable", "AR tracking is not supported on this device. Use the photo or manual methods."); return }
+                if (!availability.isSupported) { fail("ar_unsupported", "AR tracking is not supported on this device. Use the photo or manual methods."); return }
                 if (ArCoreApk.getInstance().requestInstall(this, !installRequested) == ArCoreApk.InstallStatus.INSTALL_REQUESTED) { installRequested = true; return }
                 if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                     if (!permissionRequested) { permissionRequested = true; requestPermissions(arrayOf(Manifest.permission.CAMERA), 41) }
@@ -205,8 +206,6 @@ class SensorCameraActivity : Activity() {
         super.onPause()
     }
     override fun onDestroy() {
-        // The photo worker reads the camera image's buffers; let it finish before the session frees them.
-        worker?.let { try { it.join(5000) } catch (_: InterruptedException) {} }
         session?.close(); session = null; super.onDestroy()
     }
     @Deprecated("Handled explicitly for the native camera activity")
@@ -272,6 +271,7 @@ class SensorCameraActivity : Activity() {
             val on = Color.rgb(5, 107, 92); val off = 0x55FFFFFF
             distanceTab.setBackgroundColor(if (heightMode) off else on); heightTab.setBackgroundColor(if (heightMode) on else off)
         }
+        cancel.isEnabled = !capturing; cancel.alpha = if (capturing) 0.5f else 1f
         shutter.isEnabled = !capturing && (mode == "photo" || trackingNormal) && (mode != "live" || liveValue != null)
         shutter.alpha = if (shutter.isEnabled) 1f else 0.5f
     }
@@ -468,11 +468,12 @@ class SensorCameraActivity : Activity() {
             // World up in camera axes (x right along the image readout, y up, z backward).
             val up = floatArrayOf(pose.xAxis[1], pose.yAxis[1], pose.zAxis[1])
             val tilt = tiltDownDeg; val normal = trackingNormal
-            val image = try { frame.acquireCameraImage() } catch (_: Exception) { toast("The camera image wasn't ready. Try again."); return }
+            // Copy the image and release it at once: pausing or closing the session can't then touch what the worker reads.
+            val yuv = try { frame.acquireCameraImage().use { YuvCopy.of(it) } } catch (_: Exception) { toast("The camera image wasn't ready. Try again."); return }
             capturing = true
             runOnUiThread { refreshControls() }
             worker = Thread {
-                val result = try { image.use { photoPayload(it, focal, principal, dims, up, tilt, height, normal) } }
+                val result = try { photoPayload(yuv, focal, principal, dims, up, tilt, height, normal) }
                     catch (error: Exception) { JSONObject().put("error", JSONObject().put("code", "capture_failed").put("message", error.message ?: "The photo could not be encoded.")) }
                 deliver(result)
             }.also { it.start() }
@@ -483,9 +484,8 @@ class SensorCameraActivity : Activity() {
      * Orient the raw (landscape) camera image so world-up is at the top, scale its long side to
      * at most 3024 px, and transform the intrinsics to match (same conventions as the iOS app).
      */
-    private fun photoPayload(image: Image, focal: FloatArray, principal: FloatArray, dims: IntArray, up: FloatArray,
+    private fun photoPayload(image: YuvCopy, focal: FloatArray, principal: FloatArray, dims: IntArray, up: FloatArray,
                              tilt: Double?, height: Float?, trackingNormal: Boolean): JSONObject {
-        require(image.format == ImageFormat.YUV_420_888 && image.planes.size == 3) { "Unexpected camera image format." }
         val w = image.width.toDouble(); val h = image.height.toDouble()
         val sx = if (dims[0] > 0) w / dims[0] else 1.0; val sy = if (dims[1] > 0) h / dims[1] else 1.0
         if (abs(sx - sy) > 0.01 * sx) {
@@ -527,14 +527,13 @@ class SensorCameraActivity : Activity() {
     }
 
     /** BT.601 limited-range YUV_420_888 to ARGB, honouring each plane's row and pixel stride. */
-    private fun yuvToBitmap(image: Image): Bitmap {
+    private fun yuvToBitmap(image: YuvCopy): Bitmap {
         val width = image.width; val height = image.height
-        val planes = image.planes
-        val y = planes[0].buffer; val u = planes[1].buffer; val v = planes[2].buffer
-        val yRow = planes[0].rowStride; val yPix = planes[0].pixelStride
-        val uRow = planes[1].rowStride; val uPix = planes[1].pixelStride
-        val vRow = planes[2].rowStride; val vPix = planes[2].pixelStride
-        val y0 = y.position(); val u0 = u.position(); val v0 = v.position()
+        val y = image.y; val u = image.u; val v = image.v
+        val yRow = image.yRow; val yPix = image.yPix
+        val uRow = image.uRow; val uPix = image.uPix
+        val vRow = image.vRow; val vPix = image.vPix
+        val y0 = 0; val u0 = 0; val v0 = 0
         val pixels = IntArray(width * height)
         for (row in 0 until height) {
             val yBase = y0 + row * yRow; val uBase = u0 + (row / 2) * uRow; val vBase = v0 + (row / 2) * vRow
@@ -549,6 +548,20 @@ class SensorCameraActivity : Activity() {
             }
         }
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+    }
+
+    /** The three planes of a YUV_420_888 camera image, copied out so the Image can be closed immediately. */
+    private class YuvCopy(val width: Int, val height: Int, val y: ByteArray, val yRow: Int, val yPix: Int,
+                          val u: ByteArray, val uRow: Int, val uPix: Int, val v: ByteArray, val vRow: Int, val vPix: Int) {
+        companion object {
+            fun of(image: Image): YuvCopy {
+                require(image.format == ImageFormat.YUV_420_888 && image.planes.size == 3) { "Unexpected camera image format." }
+                fun bytes(i: Int): ByteArray { val b = image.planes[i].buffer.duplicate(); val out = ByteArray(b.remaining()); b.get(out); return out }
+                val p = image.planes
+                return YuvCopy(image.width, image.height, bytes(0), p[0].rowStride, p[0].pixelStride,
+                    bytes(1), p[1].rowStride, p[1].pixelStride, bytes(2), p[2].rowStride, p[2].pixelStride)
+            }
+        }
     }
 
     private fun toast(message: String) = runOnUiThread { if (!completed) hint.text = message }

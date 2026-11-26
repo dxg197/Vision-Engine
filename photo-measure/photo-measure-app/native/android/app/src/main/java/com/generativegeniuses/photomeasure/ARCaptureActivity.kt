@@ -281,12 +281,12 @@ class ARCaptureActivity : Activity() {
                     command=commands.poll()
                 }
                 if(completed)return
-                if(mode=="roomceiling" && ceilingHeight==null && ceilingBase!=null && frame.timestamp-lastLive>100_000_000L) {
+                if(normal && mode=="roomceiling" && ceilingHeight==null && ceilingBase!=null && frame.timestamp-lastLive>100_000_000L) {
                     lastLive=frame.timestamp
                     val c=ceilingCandidate(frame)
                     live(if(c!=null)"Ceiling height ${"%.1f".format(c/0.0254f)} in. Tap Add point to keep it." else "Aim straight up from the marked spot to where the wall meets the ceiling.")
                 }
-                if(mode=="box" && anchors.size==3 && frame.timestamp-lastLive>100_000_000L) {
+                if(normal && mode=="box" && anchors.size==3 && frame.timestamp-lastLive>100_000_000L) {
                     lastLive=frame.timestamp
                     val c=heightCandidate(frame)
                     live(if(c!=null)"Height ${"%.1f".format(c.first/0.0254f)} in, above corner ${c.second}. Tap Add point to keep it." else "Aim at the top of one of the marked corners: follow its line straight up.")
@@ -340,8 +340,8 @@ class ARCaptureActivity : Activity() {
         }
         /**
          * Where the cross meets the surface the box stands on: an upward plane at least 5 cm below the
-         * camera (anywhere on its infinite extent, so corners hidden by the box edge still count).
-         * After the first corner, a plane at that corner's height is extended past its detected area.
+         * camera. A direct hit wins; otherwise the plane is extended past its detected area (corners are
+         * often hidden by the box edge): the first corner's plane once one is marked, else the nearest plane.
          */
         private fun boxFloorHit(frame: Frame): Pose? {
             val camY=frame.camera.pose.ty()
@@ -350,13 +350,22 @@ class ARCaptureActivity : Activity() {
                 plane!=null && plane.trackingState==TrackingState.TRACKING && plane.type==Plane.Type.HORIZONTAL_UPWARD_FACING && it.hitPose.ty()<camY-0.05f
                     && (anchors.isEmpty() || abs(it.hitPose.ty()-anchors[0].pose.ty())<=0.03f)
             }?.let { return Pose.makeTranslation(it.hitPose.tx(),it.hitPose.ty(),it.hitPose.tz()) }
-            // No direct hit: only after the first corner, extend that corner's surface (never guess floor vs table).
-            val y=anchors.firstOrNull()?.pose?.ty() ?: return null
             val (o,d)=centreRay(frame)
             if(d[1]>=-0.02f)return null
-            val t=(y-o[1])/d[1]
-            if(t<=0f || t>=20f)return null
-            return Pose.makeTranslation(o[0]+t*d[0],y,o[2]+t*d[2])
+            fun at(y:Float):FloatArray? { val t=(y-o[1])/d[1]; return if(t<=0f || t>=20f) null else floatArrayOf(o[0]+t*d[0],y,o[2]+t*d[2]) }
+            // No direct hit. After the first corner: extend that corner's surface.
+            anchors.firstOrNull()?.pose?.ty()?.let { y -> return at(y)?.let { Pose.makeTranslation(it[0],it[1],it[2]) } }
+            // First corner: the upward plane whose detected area the cross lands nearest (within 50 cm), so a corner
+            // just past a table's detected edge lands on the table, and one beside the floor's lands on the floor.
+            var best:Pair<FloatArray,Float>?=null
+            session?.getAllTrackables(Plane::class.java)?.forEach { plane ->
+                if(plane.trackingState!=TrackingState.TRACKING || plane.type!=Plane.Type.HORIZONTAL_UPWARD_FACING || plane.centerPose.ty()>=camY-0.05f)return@forEach
+                val p=at(plane.centerPose.ty()) ?: return@forEach
+                val c=plane.centerPose
+                val outside=maxOf(0f,sqrt((p[0]-c.tx())*(p[0]-c.tx())+(p[2]-c.tz())*(p[2]-c.tz()))-maxOf(plane.extentX,plane.extentZ)/2)
+                if(outside<=0.5f && (best==null || outside<best!!.second))best=Pair(p,outside)
+            }
+            return best?.first?.let { Pose.makeTranslation(it[0],it[1],it[2]) }
         }
         /**
          * Height from the cross: for each marked bottom corner, the point on its vertical line closest to

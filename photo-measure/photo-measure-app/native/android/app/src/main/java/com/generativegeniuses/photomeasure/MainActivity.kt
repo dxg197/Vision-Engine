@@ -37,8 +37,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Start ARCore's availability check now so sensorCamera() has an answer when the page asks.
-        try { ArCoreApk.getInstance().checkAvailability(this) } catch (_: Exception) {}
+        // ARCore's availability check can take a moment; when it settles, the page re-reads sensorCamera().
+        try { ArCoreApk.getInstance().checkAvailabilityAsync(this) { runOnUiThread { refreshSensors() } } } catch (_: Exception) {}
         val root = FrameLayout(this)
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
@@ -72,6 +72,7 @@ class MainActivity : Activity() {
                 }
                 return true
             }
+            override fun onPageFinished(view: WebView, url: String) { refreshSensors() }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 if (trusted(request.url)) return assets.shouldInterceptRequest(request.url)
                     ?: blocked("Missing local asset")
@@ -103,6 +104,10 @@ class MainActivity : Activity() {
         web.loadUrl("https://$origin/assets/www/index.html")
     }
 
+    private fun refreshSensors() {
+        if (!::web.isInitialized || !trusted(Uri.parse(web.url ?: ""))) return
+        web.evaluateJavascript("window.PhotoMeasureSensorsChanged && window.PhotoMeasureSensorsChanged();", null)
+    }
     private fun trusted(uri: Uri): Boolean = uri.scheme == "https" && uri.host == origin && uri.path?.startsWith("/assets/www/") == true
     private fun blocked(text: String) = WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(), ByteArrayInputStream(text.toByteArray()))
     private fun sendError(code: String, message: String) = send(JSONObject().put("error", JSONObject().put("code", code).put("message", message)))
@@ -114,8 +119,7 @@ class MainActivity : Activity() {
     inner class NativeBridge {
         /** Tells the web app this build has the ARCore sensor camera (photo, aim, live). */
         @JavascriptInterface fun sensorCamera(): Boolean = try {
-            val availability = ArCoreApk.getInstance().checkAvailability(this@MainActivity)
-            availability.isSupported || availability.isTransient
+            ArCoreApk.getInstance().checkAvailability(this@MainActivity).isSupported
         } catch (_: Exception) { false }
         @JavascriptInterface fun capture(raw: String) {
             if (raw.length > 8192) return
